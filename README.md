@@ -51,12 +51,38 @@
 
 ---
 
-<details open>
+<details open id="sponsors">
     <summary><h3>Sponsors</h1></summary>
 
 <sup>Want to Sponsor this Project? Contact [@vinyzu](https://discordapp.com/users/935224495126487150) on Discord!</sup>
 
+[<img width="60%" alt="NodeMaven Banner" src="https://github.com/user-attachments/assets/feecc63e-f564-40f6-b157-aa6b7542d223" />](https://go.nodemaven.com/Vinyzuoctober)
 </br>
+#### [NodeMaven](https://go.nodemaven.com/Vinyzuoctober): Your efficient proxy provider for Web Scraping and Automation with High Quality IPs. 
+
+Why [NodeMaven](https://go.nodemaven.com/Vinyzuoctober)?
+
+🎯 ZIP targeting
+</br>
+✅ 99.9% Uptime
+</br>
+🔍 IP Filtering: Proxies are guaranteed to have fraud score <97%
+</br>
+🔰 No KYC required
+</br>
+🎉 Unique free tools: Proxy Bandwidth Checker, Meta Tag Checker, IP Lookup and others!
+
+**Special codes** for Patchright users:
+</br>
+🔥 **PATCHRIGHT35** - **35% off** to Mobile and Residential Proxies
+</br>
+🔥 **PATCHRIGHT40** - **40% off** to ISP (Static) Proxies
+
+<sup>Choose quality and stability with [NodeMaven](https://go.nodemaven.com/Vinyzuoctober).</sup>
+</br>
+<sup>Check Nodemaven's new GitHub for more web scraping and automation solutions - https://github.com/nodemaven</sup>
+
+---
 
 [<img height="100" alt="swiftproxy banner" src="https://github.com/user-attachments/assets/123ac558-f99f-4c59-b826-b86822f2c92a" />](https://www.swiftproxy.net/?ref=Vinyzu)
 
@@ -93,49 +119,64 @@ Built for developers who need **reliable**, anti-detection proxy infrastructure.
 
 ---
 
-[<img width="80%" alt="NodeMaven Banner" src="https://github.com/user-attachments/assets/5db03567-59c6-414f-a9ce-9b662ffa2b02" />](https://go.nodemaven.com/Vinyzu)
-</br>
-#### [NodeMaven](https://go.nodemaven.com/Vinyzu): Your reliable proxy provider with High Quality IPs. </br> Superb solution for automation, web scraping, SEO research, and social media management.
+<div align="center">
 
-Why [NodeMaven](https://go.nodemaven.com/Vinyzu)?
+<img src="https://scrappey.com/logo.png" width="56" alt="Scrappey">
 
-✅ 99.9% Uptime
-</br>
-🎯 Sticky sessions up to 7 days
-</br>
-🔍 IP Filtering: Proxies are guaranteed to have fraud score <97%
-</br>
-🔰 No KYC required
-</br>
-💸 Cashback on Traffic - Burn GB and earn up to 10% back
+### Sponsored by [Scrappey](https://scrappey.com?utm_source=patchright&utm_medium=github&utm_campaign=repo_readme)
 
-**Special codes** for Patchright users:
-</br>
-🔥 **PATCHRIGHT35** - **35% off** to Mobile and Residential Proxies
-</br>
-🔥 **PATCHRIGHT40** - **40% off** to ISP (Static) Proxies
+</div>
 
-<sup>Choose quality and stability with [NodeMaven](https://go.nodemaven.com/Vinyzu).</sup>
+Getting the browser past detection is one problem. Keeping proxies rotating, fingerprints
+current and sessions alive across a few million requests is a different one. **Scrappey**
+takes the second problem: one endpoint, solved pages back.
+
+- **Clearcote** — our own patched Chromium, maintained in-house, not a stock build
+- **Several engines behind one endpoint** — blocked on one stack, routed to another
+- **Click, type, wait and scroll** over the API — a real session, not a fetch proxy
+- **Residential and datacenter proxies** included, or bring your own
+- **Per request**, no monthly minimum
+
+```bash
+curl -X POST "https://publisher.scrappey.com/api/v1?key=YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"cmd": "request.get", "url": "https://example.com"}'
+```
+
+Get 10% off with code `PATCHRIGHT`
+
+[Documentation](https://scrappey.com/docs?utm_source=patchright&utm_medium=github&utm_campaign=repo_readme) · [Discord](https://scrappey.com/discord?utm_source=patchright&utm_medium=github&utm_campaign=repo_readme) · [Get an API key](https://scrappey.com?utm_source=patchright&utm_medium=github&utm_campaign=repo_readme)
 
 ---
 
-[<img width="80%" alt="ColaProxy Banner" src="https://github.com/user-attachments/assets/4b5b22c4-955a-47cf-b2f1-3c2aa5c500ba" />](https://colaproxy.com/?utm_source=viny&utm_medium=viny&ref=viny)
+[<img height="120" alt="ProxyLane Banner" src="https://github.com/user-attachments/assets/bd71e54a-9a5d-4047-bacf-d2f154f61dc4" />](https://proxylane.dev/?utm_source=patchright&utm_medium=partnership&utm_campaign=patchright_sponsor_202610&utm_content=readme)
+</br>
 
-#### [**ColaProxy**](https://colaproxy.com/?utm_source=viny&utm_medium=viny&ref=viny) : Low-Cost Residential Proxies for Scalable Automation, Scraping, and Global Data Access
+#### [ProxyLane](https://proxylane.dev/?utm_source=patchright&utm_medium=partnership&utm_campaign=patchright_sponsor_202610&utm_content=readme): Residential Proxies that keep each Patchright profile consistent.
 
-Why choose [**ColaProxy**](https://colaproxy.com/?utm_source=viny&utm_medium=viny&ref=viny)?
+To match the reported timezone to your proxy, give each profile its own sticky IP pinned to a city and set the same timezone:
 
-* Dynamic Residential Proxies from as low as **$0.3/GB**  
-* Massive residential IP pool across 195+ countries  
-* 99.9% uptime with stable and fast connections  
-* HTTP / HTTPS / SOCKS5 protocol support  
-* Rotating & sticky sessions for flexible automation  
-* Precise country-level geo-targeting  
-* 24/7 expert support
+```py
+context = playwright.chromium.launch_persistent_context(
+    user_data_dir="...", channel="chrome", headless=False, no_viewport=True,
+    proxy={"server": "http://us.gw.proxylane.dev:10000",
+           "username": "USER_c_US_city_Chicago_s_profile1",  # one sticky IP per profile
+           "password": "PASS"},
+    timezone_id="America/Chicago", locale="en-US",  # match the proxy city
+)
+```
 
-Need reliable proxies for Patchright automation? [ColaProxy](https://colaproxy.com/?utm_source=viny&utm_medium=viny&ref=viny) offers cost-effective residential, ISP, and mobile proxy solutions for scraping, testing, account management, SEO monitoring, and global data collection. Use coupon code **COLA20** to enjoy 20% off your order.
+<sup>Tip: set `--webrtc-ip-handling-policy=disable_non_proxied_udp`, otherwise [WebRTC exposes your real IP](https://github.com/Kaliiiiiiiiii-Vinyzu/patchright-python/issues/47).</sup>
 
-<sup>Affordable, stable, and built for developers. Start scaling your Patchright projects with [**ColaProxy**](https://colaproxy.com/?utm_source=viny&utm_medium=viny&ref=viny).</sup>
+:earth_africa: 28M residential IPs in 195 countries, city, ZIP and ASN targeting
+</br>
+:stopwatch: Sticky sessions up to 72h, HTTP and SOCKS5
+</br>
+:money_with_wings: From $2/GB, traffic never expires
+
+:fire: **PATCHLANE35** - **35% off** for Patchright users
+
+<sup>Paste the snippet, add your credentials and run your next Patchright session on a real residential IP with [ProxyLane](https://proxylane.dev/?utm_source=patchright&utm_medium=partnership&utm_campaign=patchright_sponsor_202610&utm_content=readme_caption).</sup>
 
 </details>
 

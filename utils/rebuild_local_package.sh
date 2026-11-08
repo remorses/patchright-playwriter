@@ -2,7 +2,10 @@
 set -euo pipefail
 IFS=$'\n\t'
 
-PLAYWRIGHT_VERSION="${PLAYWRIGHT_VERSION:-v1.61.0}"
+# Pinned, not the latest release: playwriter.patch only applies to the version it was made on.
+PLAYWRIGHT_VERSION="${PLAYWRIGHT_VERSION:-v1.64.1}"
+PLAYWRIGHT_VERSION="v${PLAYWRIGHT_VERSION#v}"
+echo "Using Playwright $PLAYWRIGHT_VERSION"
 
 if [ ! -d playwright/.git ]; then
   git clone https://github.com/microsoft/playwright --branch "$PLAYWRIGHT_VERSION" playwright
@@ -13,7 +16,7 @@ else
   git -C playwright checkout "$PLAYWRIGHT_VERSION"
 fi
 
-npm install
+npm ci
 (
   cd playwright
   npm ci

@@ -5,7 +5,9 @@ import { type Project, SyntaxKind } from "ts-morph";
 // -------------------------------------
 export function patchFrameDispatcher(project: Project) {
 	// Add source file to the project
-	const frameDispatcherSourceFile = project.addSourceFileAtPath("packages/playwright-core/src/server/dispatchers/frameDispatcher.ts");
+	const frameDispatcherSourceFile = project.addSourceFileAtPath(
+		"packages/playwright-core/src/server/dispatchers/frameDispatcher.ts",
+	);
 
 	// ------- frameDispatcher Class -------
 	const frameDispatcherClass = frameDispatcherSourceFile.getClassOrThrow("FrameDispatcher");
@@ -15,13 +17,11 @@ export function patchFrameDispatcher(project: Project) {
 	frameEvaluateExpressionMethod.setBodyText(`
 		return {
 			value: serializeResult(
-					await progress.race(
-						this._frame.evaluateExpression(
-							progress,
-							params.expression,
-							{ isFunction: params.isFunction, world: params.isolatedContext ? 'utility': 'main' },
-							parseArgument(params.arg)
-					)
+				await this._frame.evaluateExpression(
+					progress,
+					params.expression,
+					{ isFunction: params.isFunction, world: params.isolatedContext ? 'utility': 'main' },
+					parseArgument(params.arg)
 				)
 			)
 		};

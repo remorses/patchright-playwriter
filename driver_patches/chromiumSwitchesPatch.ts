@@ -5,7 +5,16 @@ import { type Project, SyntaxKind } from "ts-morph";
 // -----------------------------------
 export function patchChromiumSwitches(project: Project) {
 	// Add source file to the project
-	const chromiumSwitchesSourceFile = project.addSourceFileAtPath("packages/playwright-core/src/server/chromium/chromiumSwitches.ts");
+	const chromiumSwitchesSourceFile = project.addSourceFileAtPath(
+		"packages/playwright-core/src/server/chromium/chromiumSwitches.ts",
+	);
+
+	// Keep native Presentation API errors consistent with regular Chrome.
+	chromiumSwitchesSourceFile
+		.getVariableDeclarationOrThrow("disabledFeatures")
+		.getInitializerIfKindOrThrow(SyntaxKind.CallExpression)
+		.getArguments()[0]
+		.replaceWithText("feature => feature && feature !== 'MediaRouter'");
 
 	// -- chromiumSwitches Array Variable --
 	const chromiumSwitchesArrow = chromiumSwitchesSourceFile
@@ -30,13 +39,14 @@ export function patchChromiumSwitches(project: Project) {
 		"'--metrics-recording-only'",
 		"'--unsafely-disable-devtools-self-xss-warnings'",
 		"'--disable-back-forward-cache'",
-		"'--disable-features=ImprovedCookieControls,LazyFrameLoading,GlobalMediaControls,DestroyProfileOnBrowserClose,MediaRouter,DialMediaRouteProvider,AcceptCHFrame,AutoExpandDetailsElement,CertificateTransparencyComponentUpdater,AvoidUnnecessaryBeforeUnloadCheckSync,Translate,HttpsUpgrades,PaintHolding,ThirdPartyStoragePartitioning,LensOverlay,PlzDedicatedWorker'"
 	];
 	chromiumSwitchesArray
 		.getElements()
-		.filter((element) => switchesToDisable.includes(element.getText()))
-		.forEach((element) => { chromiumSwitchesArray.removeElement(element); });
-	
-		// Add custom switches to the array
+		.filter(element => switchesToDisable.includes(element.getText()))
+		.forEach(element => {
+			chromiumSwitchesArray.removeElement(element);
+		});
+
+	// Add custom switches to the array
 	chromiumSwitchesArray.addElement(`'--disable-blink-features=AutomationControlled'`);
 }

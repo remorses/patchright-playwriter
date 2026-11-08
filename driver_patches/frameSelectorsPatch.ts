@@ -1,4 +1,4 @@
-import { type Project, SyntaxKind, VariableDeclarationKind } from "ts-morph";
+import { type Project, SyntaxKind } from "ts-morph";
 import { assertDefined } from "./utils.ts";
 
 // ------------------------
@@ -30,6 +30,64 @@ export function patchFrameSelectors(project: Project) {
 	// ------- FrameSelectors Class -------
 	const frameSelectorsClass = frameSelectorsSourceFile.getClassOrThrow("FrameSelectors");
 
+	// -- _hasClosedShadowRoots Method --
+	frameSelectorsClass.addMethod({ name: "_hasClosedShadowRoots", isAsync: true });
+	frameSelectorsClass.getMethodOrThrow("_hasClosedShadowRoots").setBodyText(`
+		const client = this.frame._page.delegate._sessionForFrame(this.frame)._client;
+		const { root } = await client.send("DOM.getDocument", { depth: -1, pierce: true });
+		const nodes = [root];
+		while (nodes.length) {
+			const node = nodes.pop()!;
+			if (node.shadowRoots?.some(root => root.shadowRootType === "closed"))
+				return true;
+			nodes.push(...node.children || [], ...node.shadowRoots || []);
+			if (node.contentDocument)
+				nodes.push(node.contentDocument);
+		}
+		return false;
+	`);
+
+	// Keep upstream's multi-frame resolution and handle/value semantics for closed shadow roots.
+	const callOnSelectorInternalMethod = frameSelectorsClass.getMethodOrThrow("_callOnSelectorInternal");
+	const getResultDeclaration = assertDefined(
+		callOnSelectorInternalMethod
+			.getDescendantsOfKind(SyntaxKind.VariableDeclaration)
+			.find(d => d.getName() === "getResult"),
+	);
+	const getResultFunction = getResultDeclaration.getInitializerIfKindOrThrow(SyntaxKind.ArrowFunction);
+	const elementsDeclaration = assertDefined(
+		getResultFunction
+			.getDescendantsOfKind(SyntaxKind.VariableDeclaration)
+			.find(
+				d =>
+					d.getName() === "elements" &&
+					d.getInitializerIfKind(SyntaxKind.CallExpression)?.getExpression().getText() === "injected.querySelectorAll",
+			),
+	);
+	elementsDeclaration.setInitializer(`params.elements || ${elementsDeclaration.getInitializerOrThrow().getText()}`);
+	const evaluationParams = assertDefined(
+		getResultFunction
+			.getDescendantsOfKind(SyntaxKind.ObjectLiteralExpression)
+			.find(o => o.getProperty("functionText") && o.getProperty("returnByValue")),
+	);
+	evaluationParams.addShorthandPropertyAssignment({ name: "elements" });
+	const getResultBody = getResultFunction
+		.getBody()
+		.asKindOrThrow(SyntaxKind.Block)
+		.getStatements()
+		.map(s => s.getText())
+		.join("\n");
+	getResultFunction.setBodyText(`
+		const elements = !scope && await frame.selectors._hasClosedShadowRoots()
+			? await frame.querySelectorAll(nullProgress, stringifySelector(info.parsed)) : undefined;
+		try {
+			${getResultBody}
+		} finally {
+			for (const element of elements || [])
+				element.dispose();
+		}
+	`);
+
 	// -- queryArrayInMainWorld Method --
 	const queryArrayInMainWorldMethod = frameSelectorsClass.getMethodOrThrow("queryArrayInMainWorld");
 	if (!queryArrayInMainWorldMethod.getParameter("isolatedContext"))
@@ -41,93 +99,118 @@ export function patchFrameSelectors(project: Project) {
 	// Update mainWorld property based on isolatedContext parameter
 	const resolveInjectedCall = queryArrayInMainWorldMethod
 		.getDescendantsOfKind(SyntaxKind.CallExpression)
-		.find(callExpr =>
-			callExpr.getExpression().getText() === "this.resolveInjectedForSelector" &&
-			callExpr.getArguments()[1]?.getKind() === SyntaxKind.ObjectLiteralExpression
+		.find(
+			callExpr =>
+				callExpr.getExpression().getText() === "this.callOnSelectorHandle" &&
+				callExpr.getArguments()[0]?.getKind() === SyntaxKind.ObjectLiteralExpression,
 		);
 	const mainWorldProp = assertDefined(
 		assertDefined(resolveInjectedCall)
-			.getArguments()[1]
+			.getArguments()[0]
 			.asKindOrThrow(SyntaxKind.ObjectLiteralExpression)
-			.getProperty("mainWorld")
+			.getProperty("mainWorld"),
 	);
-	if (mainWorldProp.getText() === "mainWorld: true")
-		mainWorldProp.replaceWithText("mainWorld: !isolatedContext");
+	if (mainWorldProp.getText() === "mainWorld: true") mainWorldProp.replaceWithText("mainWorld: !isolatedContext");
+	assertDefined(
+		queryArrayInMainWorldMethod
+			.getDescendantsOfKind(SyntaxKind.VariableDeclaration)
+			.find(d => d.getName() === "context"),
+	).setInitializer("await this.frame.context(isolatedContext ? 'utility' : 'main')");
 
-	// -- resolveFrameForSelector Method --
-	const resolveFrameForSelectorMethod = frameSelectorsClass.getMethodOrThrow("resolveFrameForSelector");
-	// Change 'element' variable declaration from const to let to allow reassignment.
-	resolveFrameForSelectorMethod
-		.getDescendantsOfKind(SyntaxKind.VariableStatement)
-		.find(s => s.getText().includes("const element = handle.asElement()"))
-		?.setDeclarationKind(VariableDeclarationKind.Let);
-	// Handle the case when element is not found - fetch it from the document using the parsed selector
-	const resolveFrameForSelectorIfStatement = resolveFrameForSelectorMethod
-		.getDescendantsOfKind(SyntaxKind.IfStatement)
-		.find(statement => statement.getExpression().getText() === "!element");
-	if (resolveFrameForSelectorIfStatement)
-		resolveFrameForSelectorIfStatement.replaceWithText(`
-			if (!element) {
-				if ((options as any).state === "hidden" || (options as any).state === "detached")
-					return null;
-				try {
-					var client = frame._page.delegate._sessionForFrame(frame)._client;
-				} catch (e) {
-					var client = frame._page.delegate._mainFrameSession._client;
-				}
-				var mainContext = await frame._context("main");
-				const documentNode = await client.send("Runtime.evaluate", {
-					expression: "document",
-					serializationOptions: { serialization: "idOnly" },
-					contextId: mainContext.delegate._contextId
-				});
-				const documentScope = new ElementHandle(mainContext, documentNode.result.objectId);
-				var check = await this._customFindFramesByParsed(injectedScript, client, mainContext, documentScope, undefined, info.parsed);
-				if (check.length === 0) return null;
-				element = check[0];
-			}
-		`);
-	if (!resolveFrameForSelectorMethod.getText().includes("const isConnected = await element.evaluateInUtility")) {
-		const maybeFrameStatement = assertDefined(
-			resolveFrameForSelectorMethod
-				.getDescendantsOfKind(SyntaxKind.VariableStatement)
-				.find(statement => statement.getText().includes("const maybeFrame = await frame._page.delegate.getContentFrame(element)"))
-		);
-		const parentBlock = maybeFrameStatement.getParentIfKindOrThrow(SyntaxKind.Block);
-		parentBlock.insertStatements(
-			maybeFrameStatement.getChildIndex(),
-			`
-			const isConnected = await element.evaluateInUtility(([injected, node]) => node.isConnected, {}).catch(() => false);
-			if (!isConnected) {
+	// Keep upstream's iframe visibility and validation when querying closed shadow roots.
+	const queryFramesMethod = frameSelectorsClass.getMethodOrThrow("_queryFrames");
+	const queryDeclaration = assertDefined(
+		queryFramesMethod.getDescendantsOfKind(SyntaxKind.VariableDeclaration).find(d => d.getName() === "query"),
+	);
+	const queryFunction = queryDeclaration.getInitializerIfKindOrThrow(SyntaxKind.ArrowFunction);
+	const queryCall = assertDefined(
+		queryFunction
+			.getDescendantsOfKind(SyntaxKind.CallExpression)
+			.find(call => call.getExpression().getText() === "injected.evaluateHandle"),
+	);
+	const queryCallback = queryCall.getArguments()[0].asKindOrThrow(SyntaxKind.ArrowFunction);
+	queryCallback.getParameters()[1].replaceWithText("{ info, scope, selectorString, elements: matches }");
+	const queriedElements = assertDefined(
+		queryCallback.getDescendantsOfKind(SyntaxKind.VariableDeclaration).find(d => d.getName() === "elements"),
+	);
+	queriedElements.setInitializer(`matches || ${queriedElements.getInitializerOrThrow().getText()}`);
+	queryCall.getArguments()[1].asKindOrThrow(SyntaxKind.ObjectLiteralExpression).addShorthandPropertyAssignment({
+		name: "elements",
+	});
+	const queryBody = queryFunction
+		.getBody()
+		.asKindOrThrow(SyntaxKind.Block)
+		.getStatements()
+		.map(s => s.getText())
+		.join("\n");
+	queryFunction.setBodyText(`
+		const elements = await frame.selectors._hasClosedShadowRoots()
+			? await frame.querySelectorAll(nullProgress, stringifySelector(info.parsed), scope) : undefined;
+		try {
+			${queryBody}
+		} finally {
+			for (const element of elements || [])
 				element.dispose();
-				return null;
-			}
-			`
+		}
+	`);
+	const contentFrameDeclaration = assertDefined(
+		queryFunction.getDescendantsOfKind(SyntaxKind.VariableDeclaration).find(d => d.getName() === "contentFrame"),
+	);
+	contentFrameDeclaration.setInitializer(`handle && await handle.evaluateInUtility(([injected, node]) => node.isConnected, {}).catch(() => false)
+		? await frame._page.delegate.getContentFrame(handle) : null`);
+
+	// Lazy contexts must be created even when searching multiple frames, without waiting on stalled frames.
+	for (const method of [queryFramesMethod, callOnSelectorInternalMethod]) {
+		const contextDeclaration = assertDefined(
+			method.getDescendantsOfKind(SyntaxKind.VariableDeclaration).find(d => d.getName() === "context"),
 		);
+		const world = method === queryFramesMethod ? "info.world" : "world";
+		contextDeclaration.setInitializer(`noStall ? await frame.raceAgainstEvaluationStallingEvents(() => frame.context(${world})).catch(e => {
+			if (e instanceof EvaluationStalledError)
+				return null;
+			throw e;
+		}) : await frame.context(${world})`);
 	}
 
-	// -- resolveInjectedForSelector Method --
-	const resolveInjectedForSelectorMethod = frameSelectorsClass.getMethodOrThrow("resolveInjectedForSelector");
-	// Find the statement where 'injected' is assigned from 'context.injectedScript' and add a null check
-	const contextStatement = assertDefined(resolveInjectedForSelectorMethod
-		.getStatements()
-		.find(stmt => {
-			const varStmt = stmt.asKind(SyntaxKind.VariableStatement);
-			if (!varStmt)
-				return false;
-			const decl = assertDefined(varStmt.getDeclarations()[0]);
-			const callExpr = decl
-				.getInitializerIfKind(SyntaxKind.AwaitExpression)
-				?.getExpressionIfKind(SyntaxKind.CallExpression);
-			if (!callExpr)
-				return false;
-
-			const expressionText = callExpr.getExpression().getText();
-			return decl.getName() === "context" && (expressionText.includes("._context") || expressionText.includes(".context"));
-		}));
-	if (!resolveInjectedForSelectorMethod.getText().includes('if (!context) throw new Error("Frame was detached");'))
-		resolveInjectedForSelectorMethod.insertStatements(contextStatement.getChildIndex() + 1, `if (!context) throw new Error("Frame was detached");`);
-
+	// Resolve a single matching frame for Patchright's custom selector operations.
+	frameSelectorsClass.addMethod({
+		name: "resolveInjectedForSelector",
+		isAsync: true,
+		parameters: [{ name: "target", type: "types.SelectorTarget & { mainWorld?: boolean }" }],
+		statements: `
+			const frames = await this.resolveFramesForSelector(target);
+			let result: { frame: Frame, info: SelectorInfo, injected: JSHandle<InjectedScript>, frameVisible: boolean, scope?: ElementHandle } | null = null;
+			for (const resolved of frames) {
+				const getMatch = async () => {
+					const context = await resolved.frame.context(target.mainWorld ? 'main' : resolved.info.world);
+					const injected = await context.injectedScript();
+					if (frames.length > 1) {
+						let count = await injected.evaluate((injected, { info, scope }) => injected.querySelectorAll(info.parsed, scope || document).length, { info: resolved.info, scope: resolved.scope });
+						if (!count && !resolved.scope) {
+							const elements = await resolved.frame.querySelectorAll(nullProgress, stringifySelector(resolved.info.parsed));
+							count = elements.length;
+							for (const element of elements)
+								element.dispose();
+						}
+						if (!count)
+							return null;
+					}
+					return { ...resolved, injected };
+				};
+				const match = frames.length > 1 ? await resolved.frame.raceAgainstEvaluationStallingEvents(getMatch).catch(e => {
+					if (e instanceof EvaluationStalledError)
+						return null;
+					throw e;
+				}) : await getMatch();
+				if (!match)
+					continue;
+				if (result)
+					throw new NonRecoverableDOMError('frameLocator() matched elements in multiple frames.');
+				result = match;
+			}
+			return result;
+		`,
+	});
 
 	// -- _customFindFramesByParsed Method -- progress
 	if (!frameSelectorsClass.getMethod("_customFindFramesByParsed"))
@@ -265,11 +348,16 @@ export function patchFrameSelectors(project: Project) {
 							const resolvedElement = await client.send("DOM.describeNode", { objectId: element._objectId, depth: -1 });
 							element.backendNodeId = resolvedElement.node.backendNodeId;
 							element.nodePosition = await this._findElementPositionInDomTree(element, describedScope.node, context, "");
+							element.nodePositionScopeIsDocument = describedScope.node.nodeName === "#document";
 							elements.push(element);
 						}
 					}
 				}
 			}
+
+			// A missing position means the DOM changed after describeNode. Retry with a fresh snapshot.
+			if (elements.some(element => element.nodePosition === null && element.nodePositionScopeIsDocument))
+				return [];
 
 			// Sorting elements by their nodePosition, which is a index to the Element in the DOM tree
 			const getParts = (pos) => (pos || '').split('.').filter(Boolean).map(Number);
@@ -320,7 +408,7 @@ export function patchFrameSelectors(project: Project) {
 
 		for (const shadowRoot of queryingElement.shadowRoots || []) {
 			// For CSRs, we dont have to append its index because patchright treats CSRs like they dont exist
-			if (shadowRoot.shadowRootType === "closed" && shadowRoot.backendNodeId) {
+			if (shadowRoot.shadowRootType === "closed" && shadowRoot.backendNodeId && !shadowRoot.children) {
 				// Resolve the CDP client for the current context so closed shadow roots can be traversed safely.
 				const client = context.frame._page.delegate._sessionForFrame(context.frame)._client;
 				const describedShadowRoot = await client.send("DOM.describeNode", { backendNodeId: shadowRoot.backendNodeId, depth: -1, pierce: true });

@@ -10,24 +10,29 @@ export function patchFrames(project: Project) {
 	framesSourceFile.getImportDeclarationOrThrow("./errors").addNamedImport("TargetClosedError");
 	// Add the custom import and comment at the start of the file
 	framesSourceFile.addImportDeclarations([
-		{ moduleSpecifier: './chromium/crExecutionContext', namedImports: ['CRExecutionContext'] },
-		{ moduleSpecifier: './dom', namedImports: ['FrameExecutionContext'] },
-		{ moduleSpecifier: './chromium/crConnection', namedImports: ['CRSession'], isTypeOnly: true },
-		{ moduleSpecifier: 'crypto', defaultImport: 'crypto' },
+		{ moduleSpecifier: "./chromium/crExecutionContext", namedImports: ["CRExecutionContext"] },
+		{ moduleSpecifier: "./dom", namedImports: ["FrameExecutionContext"] },
+		{ moduleSpecifier: "./chromium/crConnection", namedImports: ["CRSession"], isTypeOnly: true },
+		{ moduleSpecifier: "crypto", defaultImport: "crypto" },
 	]);
 
 	// ------- FrameManager Class -------
 	const frameManagerClass = framesSourceFile.getClassOrThrow("FrameManager");
 
 	// -- frameCommittedNewDocumentNavigation Method --
-	const frameCommittedNewDocumentNavigationMethod = frameManagerClass.getMethodOrThrow("frameCommittedNewDocumentNavigation");
+	const frameCommittedNewDocumentNavigationMethod = frameManagerClass.getMethodOrThrow(
+		"frameCommittedNewDocumentNavigation",
+	);
 	const clearLifecycleStatementIndex = frameCommittedNewDocumentNavigationMethod
 		.getDescendantsOfKind(SyntaxKind.ExpressionStatement)
 		.findIndex(stmt => stmt.getText().trim() === "frame._onClearLifecycle();");
 	frameCommittedNewDocumentNavigationMethod.insertStatements(clearLifecycleStatementIndex - 2, [
 		"frame._iframeWorld = undefined;",
 		"frame._mainWorld = undefined;",
-		"frame._isolatedWorld = undefined;"
+		"frame._isolatedWorld = undefined;",
+		"frame._iframeWorldContextPromise = undefined;",
+		"frame._mainWorldContextPromise = undefined;",
+		"frame._isolatedWorldContextPromise = undefined;",
 	]);
 
 	// ------- Frame Class -------
@@ -35,16 +40,19 @@ export function patchFrames(project: Project) {
 	// Add Properties to the Frame Class
 	frameClass.addProperties([
 		{ name: "_isolatedWorld", type: "dom.FrameExecutionContext" },
-		{ name: "_mainWorld",     type: "dom.FrameExecutionContext" },
-		{ name: "_iframeWorld",  type: "dom.FrameExecutionContext" },
+		{ name: "_mainWorld", type: "dom.FrameExecutionContext" },
+		{ name: "_iframeWorld", type: "dom.FrameExecutionContext" },
+		{ name: "_isolatedWorldContextPromise", type: "Promise<number | undefined>" },
+		{ name: "_mainWorldContextPromise", type: "Promise<number | undefined>" },
+		{ name: "_iframeWorldContextPromise", type: "Promise<number | undefined>" },
 	]);
 
 	// -- evalOnSelector Method --
 	const evalOnSelectorMethod = frameClass.getMethodOrThrow("evalOnSelector");
 	evalOnSelectorMethod.setBodyText(`
-		const handle = await this.selectors.query(selector, { strict }, scope);
+		const handle = await this.selectors.query(target);
 		if (!handle)
-			throw new Error('Failed to find element matching selector "' + selector + '"');
+			throw new Error('Failed to find element matching selector "' + target.selector + '"');
 		const result = await handle.internalEvaluateExpression(expression, { isFunction }, arg);
 		handle.dispose();
 		return result;
@@ -53,30 +61,24 @@ export function patchFrames(project: Project) {
 	// -- evalOnSelectorAll Method --
 	const evalOnSelectorAllMethod = frameClass.getMethodOrThrow("evalOnSelectorAll");
 	evalOnSelectorAllMethod.addParameter({
-			name: "isolatedContext",
-			type: "boolean",
-			hasQuestionToken: true,
+		name: "isolatedContext",
+		type: "boolean",
+		hasQuestionToken: true,
 	});
 	evalOnSelectorAllMethod.setBodyText(`
-		const maxAttempts = 3;
-		for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-			try {
-				isolatedContext = this.selectors._parseSelector(selector, { strict: false }).world !== "main" && isolatedContext;
-				const arrayHandle = await this.selectors.queryArrayInMainWorld(selector, scope, isolatedContext);
-				const result = await arrayHandle.internalEvaluateExpression(expression, { isFunction }, arg);
-				arrayHandle.dispose();
-				return result;
-			} catch (e) {
-				// Retry only on specific context mismatch errors, and only a bounded number of times.
-				if ("JSHandles can be evaluated only in the context they were created!" !== e.message || attempt === maxAttempts) throw e;
-				await new Promise(resolve => setTimeout(resolve, 50 * attempt));
-			}
+		isolatedContext = this.selectors._parseSelector(selector, false).world !== "main" && isolatedContext;
+		const arrayHandle = await progress.race(this.selectors.queryArrayInMainWorld(selector, scope, isolatedContext));
+		try {
+			return await progress.race(arrayHandle.internalEvaluateExpression(expression, { isFunction }, arg));
+		} finally {
+			arrayHandle.dispose();
 		}
 	`);
 
 	// -- dispatchEvent Method --
 	const dispatchEventMethod = frameClass.getMethodOrThrow("dispatchEvent");
 	dispatchEventMethod.setBodyText(`
+		const { selector } = target;
 		const eventInitHandles: js.JSHandle[] = [];
 		const visited = new WeakSet();
 		const collectHandles = (value: any) => {
@@ -104,23 +106,26 @@ export function patchFrames(project: Project) {
 		const canRetryInSecondaryContext = allHandlesFromSameFrame && (handlesFrame !== this || !selector.includes("internal:control=enter-frame"));
 		const callback = (injectedScript, element, data) => {
 			injectedScript.dispatchEvent(element, data.type, data.eventInit);
+			return { result: undefined };
 		};
 		if (eventInitHandles.length > 0 && selector !== ":scope") {
-			dom.assertDone(await this._retryWithProgressIfNotConnected(progress, selector, { strict: options.strict, performActionPreChecks: false }, async (progress, handle) => {
+			dom.assertDone(await this._retryWithProgressIfNotConnected(progress, target, { waitForFrameVisible: false, skipActionPreChecks: true }, async (progress, handle) => {
 				await handle.dispatchEvent(progress, type, eventInit);
 				return 'done' as const;
 			}));
 			return;
 		}
+		if (eventInitHandles.some(handle => handle._context?.frame !== this))
+			throw new js.JavaScriptErrorInEvaluate("JSHandles can be evaluated only in the context they were created!");
 		if (eventInitHandles.length === 0) {
-			await this._callOnElementOnceMatches(progress, selector, callback, { type, eventInit }, { ...options }, scope);
+			await this._waitForFunctionOnSelector(progress, target, callback, { type, eventInit });
 			return;
 		}
 		try {
-			await this._callOnElementOnceMatches(progress, selector, callback, { type, eventInit }, { mainWorld: true, ...options }, scope);
+			await this._waitForFunctionOnSelector(progress, target, callback, { type, eventInit }, { mainWorld: true });
 		} catch (e) {
 			if ("JSHandles can be evaluated only in the context they were created!" === e.message && canRetryInSecondaryContext) {
-				await this._callOnElementOnceMatches(progress, selector, callback, { type, eventInit }, { ...options }, scope);
+				await this._waitForFunctionOnSelector(progress, target, callback, { type, eventInit });
 				return;
 			}
 			throw e;
@@ -129,11 +134,12 @@ export function patchFrames(project: Project) {
 
 	// -- querySelectorAll Method --
 	const querySelectorAllMethod = frameClass.getMethodOrThrow("querySelectorAll");
+	querySelectorAllMethod.addParameter({ name: "scope", type: "dom.ElementHandle", hasQuestionToken: true });
 	querySelectorAllMethod.setBodyText(`
 		const continuePolling = Symbol("continuePolling");
 		let result;
 		try {
-			result = await this._retryWithoutProgress(progress, selector, {strict: null, performActionPreChecks: false}, async (result) => {
+			result = await this._retryWithoutProgress(progress, selector, {strict: null, performActionPreChecks: false, __patchrightInitialScope: scope}, async (result) => {
 				if (!result || !result[0]) return [];
 				return Array.isArray(result[1]) ? result[1] : [];
 			}, 'returnAll', continuePolling);
@@ -143,19 +149,20 @@ export function patchFrames(project: Project) {
 			else
 				throw e;
 		}
-		return result === continuePolling ? await progress.race(this.selectors.queryAll(selector)) : result;
+		return result === continuePolling ? await progress.race(this.selectors.queryAll(selector, scope)) : result;
 	`);
 
 	// -- querySelector Method --
 	const querySelectorMethod = frameClass.getMethodOrThrow("querySelector");
 	querySelectorMethod.setBodyText(`
+		const { selector, scope } = target;
 		this.apiLog(\`    finding element using the selector "\${selector}"\`);
-		return this.querySelectorAll(progress, selector).then((handles) => {
+		return this.querySelectorAll(progress, selector, scope).then((handles) => {
 			if (handles.length === 0)
 				return null;
-			const strict = options?.strict ?? this._page.browserContext._options.strictSelectors;
+			const strict = target.strict ?? this._page.browserContext._options.strictSelectors;
 			if (handles.length > 1 && strict)
-				throw new Error(\`Strict mode: expected one element matching selector "\${selector}", found \${handles.length}\`);
+				throw new Error(\`strict mode violation: expected one element matching selector "\${selector}", found \${handles.length}\`);
 			return handles[0];
 		});
 	`);
@@ -164,16 +171,14 @@ export function patchFrames(project: Project) {
 	frameClass.addMethod({
 		name: "_getFrameMainFrameContextId",
 		isAsync: true,
-		parameters: [
-			{ name: "client", type: "CRSession" },
-		],
+		parameters: [{ name: "client", type: "CRSession" }],
 		returnType: "Promise<number>",
 	});
 	const getFrameMainFrameContextIdMethod = frameClass.getMethodOrThrow("_getFrameMainFrameContextId");
 	getFrameMainFrameContextIdMethod.setBodyText(`
 		try {
 		  const frameOwner = await client._sendMayFail("DOM.getFrameOwner", { frameId: this._id });
-		  if (!frameOwner?.nodeId)
+		  if (!frameOwner?.backendNodeId)
 		    return 0;
 
 		  const describedNode = await client._sendMayFail("DOM.describeNode", { backendNodeId: frameOwner.backendNodeId });
@@ -205,7 +210,10 @@ export function patchFrames(project: Project) {
 			client = this._page.delegate._mainFrameSession._client;
 		}
 
-		var iframeExecutionContextId = await this._getFrameMainFrameContextId(client);
+		const rethrowSessionClosedError = (error: Error) => {
+			if (isSessionClosedError(error)) throw error;
+		};
+
 		const isMainFrame = this === this._page.mainFrame();
 		const session = this._page.delegate._sessionForFrame(this);
 
@@ -222,35 +230,62 @@ export function patchFrames(project: Project) {
 		};
 
 		if (world === "main") {
-			// Iframe Only
-			if (!isMainFrame && iframeExecutionContextId && this._iframeWorld === undefined) {
-				this._iframeWorld = registerContext(iframeExecutionContextId, world);
-			} else if (this._mainWorld === undefined) {
-				const globalThis = await client._sendMayFail('Runtime.evaluate', {
+			if (!isMainFrame && this._iframeWorld === undefined) {
+				const contextPromise = this._iframeWorldContextPromise ??= this._getFrameMainFrameContextId(client).then(id => id || undefined);
+				const executionContextId = await contextPromise;
+				if (this._iframeWorldContextPromise !== contextPromise)
+					return this._context(world);
+				if (!executionContextId) {
+					this._iframeWorldContextPromise = undefined;
+					if (this._isDetached())
+						throw new Error('Frame was detached');
+				} else if (this._iframeWorld === undefined) {
+					this._iframeWorld = registerContext(executionContextId, world);
+				}
+			}
+			if (!this._iframeWorld && this._mainWorld === undefined) {
+				const contextPromise = this._mainWorldContextPromise ??= client.send('Runtime.evaluate', {
 					expression: "globalThis",
 					serializationOptions: { serialization: "idOnly" },
+				}).catch(rethrowSessionClosedError).then(globalThis => {
+					const objectId = globalThis?.result?.objectId;
+					if (!objectId)
+						return undefined;
+					const executionContextId = parseInt(objectId.split('.')[1], 10);
+					return isNaN(executionContextId) ? undefined : executionContextId;
 				});
-				if (!globalThis || !globalThis?.result?.objectId) {
-					if (this._isDetached()) throw new Error('Frame was detached');
-					return;
+				const executionContextId = await contextPromise;
+				if (this._mainWorldContextPromise !== contextPromise)
+					return this._context(world);
+				if (!executionContextId) {
+					this._mainWorldContextPromise = undefined;
+					if (this._isDetached())
+						throw new Error('Frame was detached');
+					return this._context(world);
 				}
-				const executionContextId = parseInt(globalThis.result.objectId.split('.')[1], 10);
-				if (!isNaN(executionContextId)) {
+				if (this._mainWorld === undefined)
 					this._mainWorld = registerContext(executionContextId, world);
-				}
 			}
 		}
 
 		if (world !== "main" && this._isolatedWorld === undefined) {
-			const result = await client._sendMayFail('Page.createIsolatedWorld', {
+			const contextPromise = this._isolatedWorldContextPromise ??= client.send('Page.createIsolatedWorld', {
 				frameId: this._id, grantUniveralAccess: true, worldName: world,
-			});
-				if (!result) {
-					if (this._isDetached()) throw new Error("Frame was detached");
-					return;
-				}
-			this._isolatedWorld = registerContext(result.executionContextId, "utility");
+			}).catch(rethrowSessionClosedError).then(result => result?.executionContextId);
+			const executionContextId = await contextPromise;
+			if (this._isolatedWorldContextPromise !== contextPromise)
+				return this._context(world);
+			if (!executionContextId) {
+				this._isolatedWorldContextPromise = undefined;
+				if (this._isDetached())
+					throw new Error('Frame was detached');
+				return this._context(world);
+			}
+			if (this._isolatedWorld === undefined)
+				this._isolatedWorld = registerContext(executionContextId, "utility");
 		}
+		if (this._isDetached())
+			throw new Error('Frame was detached');
 
 		if (world !== "main")
 			return this._isolatedWorld;
@@ -260,12 +295,30 @@ export function patchFrames(project: Project) {
 	`);
 	frameClass.insertMethod(contextMethod.getChildIndex() + 1, {
 		name: "context",
-		parameters: [
-			{ name: "world", type: "types.World" },
-		],
+		parameters: [{ name: "world", type: "types.World" }],
 		returnType: "Promise<dom.FrameExecutionContext>",
 		statements: "return this._context(world);",
 	});
+
+	// -- existingContext Method --
+	frameClass.getMethodOrThrow("existingContext").setBodyText(`
+		if (this._isDetached())
+			return null;
+		return (world === "main" ? this._iframeWorld || this._mainWorld : this._isolatedWorld) || null;
+	`);
+
+	// Highlight resolution must initialize Patchright's lazy utility context when needed.
+	const highlightSourceFile = project.addSourceFileAtPath("packages/playwright-core/src/server/highlightController.ts");
+	const resolveHighlightsMethod = highlightSourceFile
+		.getClassOrThrow("HighlightController")
+		.getMethodOrThrow("_resolve");
+	assertDefined(
+		resolveHighlightsMethod
+			.getDescendantsOfKind(SyntaxKind.VariableDeclaration)
+			.find(d => d.getInitializer()?.getText() === "frame.existingContext(info.world)"),
+	).setInitializer(
+		"await frame.raceAgainstEvaluationStallingEvents(() => frame.context(info.world)).catch(() => null)",
+	);
 
 	// -- _setContext Method --
 	const setContentMethod = frameClass.getMethodOrThrow("setContent");
@@ -289,141 +342,65 @@ export function patchFrames(project: Project) {
 
 	// -- _retryWithProgressIfNotConnected Method --
 	const retryWithProgressIfNotConnectedMethod = frameClass.getMethodOrThrow("_retryWithProgressIfNotConnected");
-	if (!retryWithProgressIfNotConnectedMethod.getParameter("returnAction")) {
-		retryWithProgressIfNotConnectedMethod.addParameter({
-			name: "returnAction",
-			type: "'returnOnNotResolved' | 'returnAll' | undefined",
+	retryWithProgressIfNotConnectedMethod.addParameter({
+		name: "returnAction",
+		type: "'returnOnNotResolved' | 'returnAll'",
+		hasQuestionToken: true,
+	});
+	retryWithProgressIfNotConnectedMethod.setBodyText(`
+		progress.log(\`waiting for \${this._asLocator(target.selector)}\`);
+		const performActionPreChecks = !options.skipActionPreChecks && !options.force;
+		const waitForFrameVisible = options.waitForFrameVisible && !options.force;
+		return this.retryWithProgressAndTimeouts(progress, [0, 20, 50, 100, 100, 500], async (progress, continuePolling) => {
+			if (performActionPreChecks)
+				await this._page.performActionPreChecks(progress);
+
+			const resolved = await progress.race(this.selectors.resolveInjectedForSelector(target));
+			if (!resolved)
+				return continuePolling;
+			const result = await progress.race(resolved.injected.evaluateHandle((injected, { info, root, callId }) => {
+				const elements = injected.querySelectorAll(info.parsed, root || document);
+				if (callId)
+					injected.markTargetElements(new Set(elements), callId);
+				const element = elements[0] as Element | undefined;
+				let log = '';
+				if (elements.length > 1) {
+					if (info.strict)
+						throw injected.strictModeViolationError(info.parsed, elements);
+					log = \`  locator resolved to \${elements.length} elements. Proceeding with the first one: \${injected.previewNode(elements[0])}\`;
+				} else if (element) {
+					log = \`  locator resolved to \${injected.previewNode(element)}\`;
+				}
+				injected.checkDeprecatedSelectorUsage(info.parsed, elements);
+				return { log, success: !!element, element };
+			}, { info: resolved.info, root: resolved.scope, callId: progress.metadata.id }));
+			const { log, success } = await progress.race(result.evaluate(r => ({ log: r.log, success: r.success })));
+			if (log)
+				progress.log(log);
+			if (waitForFrameVisible && !resolved.frameVisible) {
+				progress.log('  element is inside a hidden frame, retrying');
+				result.dispose();
+				return continuePolling;
+			}
+			if (!success) {
+				result.dispose();
+				const actionWithProgress = async (handle) => action(progress, handle, undefined, resolved.frameVisible);
+				return await this._retryWithoutProgress(progress, target.selector, { strict: target.strict, performActionPreChecks: false, __patchrightInitialScope: target.scope }, actionWithProgress as any, returnAction, continuePolling);
+			}
+			const element = await progress.race(result.evaluateHandle(r => r.element)) as dom.ElementHandle<Element>;
+			result.dispose();
+			try {
+				const result = await action(progress, element, undefined, resolved.frameVisible);
+				if (result === 'error:notconnected') {
+					progress.log('element was detached from the DOM, retrying');
+					return continuePolling;
+				}
+				return result;
+			} finally {
+				element?.dispose();
+			}
 		});
-	}
-	const retryParamNames = retryWithProgressIfNotConnectedMethod.getParameters().map(p => p.getName());
-	if (retryParamNames.includes("options") && !retryParamNames.includes("strict")) {
-		retryWithProgressIfNotConnectedMethod.setBodyText(`
-			progress.log(\`waiting for \${this._asLocator(selector)}\`);
-			const noAutoWaiting = (options as any).__testHookNoAutoWaiting ?? options.noAutoWaiting;
-			const performActionPreChecks = (options.performActionPreChecks ?? !options.force) && !noAutoWaiting;
-			return this.retryWithProgressAndTimeouts(progress, [0, 20, 50, 100, 100, 500], async (progress, continuePolling) => {
-				if (performActionPreChecks)
-					await this._page.performActionPreChecks(progress);
-
-				const resolved = await progress.race(this.selectors.resolveInjectedForSelector(selector, { strict: options.strict }));
-				if (!resolved) {
-					if (noAutoWaiting)
-						throw new dom.NonRecoverableDOMError('Element(s) not found');
-					return continuePolling;
-				}
-				const result = await progress.race(resolved.injected.evaluateHandle((injected, { info, callId }) => {
-					const elements = injected.querySelectorAll(info.parsed, document);
-					if (callId)
-						injected.markTargetElements(new Set(elements), callId);
-					const element = elements[0] as Element | undefined;
-					let log = '';
-					if (elements.length > 1) {
-						if (info.strict)
-							throw injected.strictModeViolationError(info.parsed, elements);
-						log = \`  locator resolved to \${elements.length} elements. Proceeding with the first one: \${injected.previewNode(elements[0])}\`;
-					} else if (element) {
-						log = \`  locator resolved to \${injected.previewNode(element)}\`;
-					}
-					injected.checkDeprecatedSelectorUsage(info.parsed, elements);
-					return { log, success: !!element, element };
-				}, { info: resolved.info, callId: progress.metadata.id }));
-				const { log, success } = await progress.race(result.evaluate(r => ({ log: r.log, success: r.success })));
-				if (log)
-					progress.log(log);
-				if (!success) {
-					result.dispose();
-					// Fallback to custom _retryWithoutProgress
-					const actionWithProgress = async (res) => action.length >= 2 ? action(progress, res as any) : (action as any)(res);
-					const retryRes = await this._retryWithoutProgress(progress, selector, { ...options, performActionPreChecks: false } as any, actionWithProgress as any, returnAction, continuePolling);
-					if (retryRes !== continuePolling)
-						return retryRes;
-
-					if (noAutoWaiting)
-						throw new dom.NonRecoverableDOMError('Element(s) not found');
-					return continuePolling;
-				}
-				const element = await progress.race(result.evaluateHandle(r => r.element)) as dom.ElementHandle<Element>;
-				result.dispose();
-				try {
-					const result = await action(progress, element);
-					if (result === 'error:notconnected') {
-						if (noAutoWaiting)
-							throw new dom.NonRecoverableDOMError('Element is not attached to the DOM');
-						progress.log('element was detached from the DOM, retrying');
-						return continuePolling;
-					}
-					return result;
-				} finally {
-					element?.dispose();
-				}
-			});
-		`);
-	} else if (retryParamNames.includes("strict") && retryParamNames.includes("performActionPreChecks")) {
-		retryWithProgressIfNotConnectedMethod.setBodyText(`
-			progress.log(\`waiting for \${this._asLocator(selector)}\`);
-			const normalizedOptions: any = { strict, performActionPreChecks };
-			const noAutoWaiting = (normalizedOptions as any).__testHookNoAutoWaiting ?? normalizedOptions.noAutoWaiting;
-			const performChecks = (normalizedOptions.performActionPreChecks ?? !normalizedOptions.force) && !noAutoWaiting;
-			return this.retryWithProgressAndTimeouts(progress, [0, 20, 50, 100, 100, 500], async (progress, continuePolling) => {
-				if (performChecks)
-					await this._page.performActionPreChecks(progress);
-
-				const resolved = await progress.race(this.selectors.resolveInjectedForSelector(selector, { strict }));
-				if (!resolved) {
-					if (noAutoWaiting)
-						throw new dom.NonRecoverableDOMError('Element(s) not found');
-					return continuePolling;
-				}
-				const result = await progress.race(resolved.injected.evaluateHandle((injected, { info, callId }) => {
-					const elements = injected.querySelectorAll(info.parsed, document);
-					if (callId)
-						injected.markTargetElements(new Set(elements), callId);
-					const element = elements[0] as Element | undefined;
-					let log = '';
-					if (elements.length > 1) {
-						if (info.strict)
-							throw injected.strictModeViolationError(info.parsed, elements);
-						log = \`  locator resolved to \${elements.length} elements. Proceeding with the first one: \${injected.previewNode(elements[0])}\`;
-					} else if (element) {
-						log = \`  locator resolved to \${injected.previewNode(element)}\`;
-					}
-					injected.checkDeprecatedSelectorUsage(info.parsed, elements);
-					return { log, success: !!element, element };
-				}, { info: resolved.info, callId: progress.metadata.id }));
-				const { log, success } = await progress.race(result.evaluate(r => ({ log: r.log, success: r.success })));
-				if (log)
-					progress.log(log);
-				if (!success) {
-					result.dispose();
-					// Fallback to custom _retryWithoutProgress
-					const actionWithProgress = async (res) => action.length >= 2 ? action(progress, res as any) : (action as any)(res);
-					const retryRes = await this._retryWithoutProgress(progress, selector, { ...normalizedOptions, performActionPreChecks: false }, actionWithProgress as any, returnAction, continuePolling);
-					if (retryRes !== continuePolling)
-						return retryRes;
-
-					if (noAutoWaiting)
-						throw new dom.NonRecoverableDOMError('Element(s) not found');
-					return continuePolling;
-				}
-				const element = await progress.race(result.evaluateHandle(r => r.element)) as dom.ElementHandle<Element>;
-				result.dispose();
-				try {
-					const result = await action(progress, element);
-					if (result === 'error:notconnected') {
-						if (noAutoWaiting)
-							throw new dom.NonRecoverableDOMError('Element is not attached to the DOM');
-						progress.log('element was detached from the DOM, retrying');
-						return continuePolling;
-					}
-					return result;
-				} finally {
-					element?.dispose();
-				}
-			});
-		`);
-	} else {
-		throw new Error("_retryWithProgressIfNotConnected has unsupported parameter signature");
-	}
+	`);
 
 	// -- _retryWithoutProgress Method --
 	frameClass.addMethod({
@@ -432,8 +409,14 @@ export function patchFrames(project: Project) {
 		parameters: [
 			{ name: "progress", type: "Progress" },
 			{ name: "selector", type: "string" },
-			{ name: "options", type: "{ performActionPreChecks: boolean; strict?: boolean | null; state?: 'attached' | 'detached' | 'visible' | 'hidden'; noAutoWaiting?: boolean; __testHookNoAutoWaiting?: boolean; __patchrightWaitForSelector?: boolean; __patchrightInitialScope?: dom.ElementHandle; __patchrightSkipRetryLogWaiting?: boolean }" },
-			{ name: "action", type: "(result: dom.ElementHandle | [dom.ElementHandle, dom.ElementHandle[]] | null) => Promise<unknown>" },
+			{
+				name: "options",
+				type: "{ performActionPreChecks: boolean; strict?: boolean | null; state?: 'attached' | 'detached' | 'visible' | 'hidden'; noAutoWaiting?: boolean; __testHookNoAutoWaiting?: boolean; __patchrightWaitForSelector?: boolean; __patchrightInitialScope?: dom.ElementHandle; __patchrightSkipRetryLogWaiting?: boolean }",
+			},
+			{
+				name: "action",
+				type: "(result: dom.ElementHandle | [dom.ElementHandle, dom.ElementHandle[]] | null) => Promise<unknown>",
+			},
 			{ name: "returnAction", type: "'returnOnNotResolved' | 'returnAll' | undefined" },
 			{ name: "continuePolling", type: "symbol" },
 		],
@@ -443,11 +426,11 @@ export function patchFrames(project: Project) {
 		if (options.performActionPreChecks)
 			await this._page.performActionPreChecks(progress);
 
-		const resolved = await this.selectors.resolveInjectedForSelector(
+		const resolved = await this.selectors.resolveInjectedForSelector({
 			selector,
-			{ strict: options.strict },
-			 (options as any).__patchrightInitialScope
-		);
+			strict: options.strict ?? undefined,
+			scope: options.__patchrightInitialScope,
+		});
 
 		if (!resolved) {
 			if (returnAction === 'returnOnNotResolved' || returnAction === 'returnAll') {
@@ -586,6 +569,7 @@ export function patchFrames(project: Project) {
 	// -- waitForSelector Method --
 	const waitForSelectorMethod = frameClass.getMethodOrThrow("waitForSelector");
 	waitForSelectorMethod.setBodyText(`
+		const { selector, scope } = target;
 		if ((options as any).visibility)
 			throw new Error('options.visibility is not supported, did you mean options.state?');
 		if ((options as any).waitFor && (options as any).waitFor !== 'visible')
@@ -598,7 +582,7 @@ export function patchFrames(project: Project) {
 		const promise = this.retryWithProgressAndBackoff(progress, async (progress, continuePolling) => {
 			if (performActionPreChecksAndLog)
 				await this._page.performActionPreChecks(progress);
-			const resolved = await progress.race(this.selectors.resolveInjectedForSelector(selector, options, scope));
+			const resolved = await progress.race(this.selectors.resolveInjectedForSelector(target));
 			if (!resolved) {
 				if (state === 'hidden' || state === 'detached')
 					return null;
@@ -608,7 +592,7 @@ export function patchFrames(project: Project) {
 				return null;
 			let result;
 			try {
-				result = await progress.race(resolved.injected.evaluateHandle((injected, { info, root, state }) => {
+				result = await progress.race(resolved.injected.evaluateHandle((injected, { info, root, state, frameVisible }) => {
 				if (root && !root.isConnected) {
 					if (state === 'hidden' || state === 'detached')
 						return { log: '', element: undefined, visible: false, attached: false };
@@ -616,7 +600,7 @@ export function patchFrames(project: Project) {
 				}
 				const elements = injected.querySelectorAll(info.parsed, root || document);
 				const element = elements[0];
-				const visible = element ? injected.utils.isElementVisible(element) : false;
+				const visible = element ? injected.elementState(element, 'visible', frameVisible).matches : false;
 				let log = '';
 				if (elements.length > 1) {
 					if (info.strict)
@@ -627,7 +611,7 @@ export function patchFrames(project: Project) {
 				}
 				injected.checkDeprecatedSelectorUsage(info.parsed, elements);
 				return { log, element, visible, attached: !!element };
-				}, { info: resolved.info, root: resolved.frame === this ? scope : undefined, state }));
+				}, { info: resolved.info, root: resolved.scope, state, frameVisible: resolved.frameVisible }));
 			} catch (e) {
 				if ((state === 'hidden' || state === 'detached') && resolved.frame._isDetached())
 					return null;
@@ -640,10 +624,10 @@ export function patchFrames(project: Project) {
 			if (!success) {
 				result.dispose();
 				if ((state === 'attached' || state === 'visible') && !attached) {
-					const fallbackResult = await this._retryWithoutProgress(progress, selector, { ...options, state, performActionPreChecks: false, __patchrightWaitForSelector: true, __patchrightInitialScope: scope } as any, async (handle) => {
+					const fallbackResult = await this._retryWithoutProgress(progress, selector, { ...options, strict: target.strict, state, performActionPreChecks: false, __patchrightWaitForSelector: true, __patchrightInitialScope: scope } as any, async (handle) => {
 						if (!handle)
 							return "internal:continuepolling";
-						const visible = state === 'visible' ? await handle.evaluateInUtility(([injected, node]) => injected.utils.isElementVisible(node), {}).catch(() => false) : true;
+						const visible = state === 'visible' ? resolved.frameVisible && await handle.evaluateInUtility(([injected, node]) => injected.utils.isElementVisible(node), {}).catch(() => false) : true;
 						if (!visible)
 							return "internal:continuepolling";
 						if (options.omitReturnValue)
@@ -679,64 +663,87 @@ export function patchFrames(project: Project) {
 				return continuePolling;
 			}
 		});
-		return scope ? scope._context.raceAgainstContextDestroyed(promise) : promise;
+		if (!scope)
+			return promise;
+		const onNavigation = new ManualPromise<never>();
+		const navigationListener = (event: NavigationEvent) => {
+			if (event.newDocument)
+				onNavigation.reject(new Error('Execution context was destroyed, most likely because of a navigation'));
+		};
+		this.on(Frame.Events.InternalNavigation, navigationListener);
+		try {
+			return await scope._context.raceAgainstContextDestroyed(Promise.race([promise, onNavigation]));
+		} finally {
+			this.off(Frame.Events.InternalNavigation, navigationListener);
+		}
 	`);
 
 	// -- waitForFunctionExpression Method --
 	const waitForFunctionExpressionMethod = frameClass.getMethodOrThrow("waitForFunctionExpression");
 	// Race the inner evaluate against _detachedScope so frame detachment immediately cancels the operation
-	const matchingReturnStmts = waitForFunctionExpressionMethod.getDescendantsOfKind(SyntaxKind.ReturnStatement).filter(stmt => stmt.getText().includes('progress.race(handle.evaluateHandle(h => h.result))'));
+	const matchingReturnStmts = waitForFunctionExpressionMethod
+		.getDescendantsOfKind(SyntaxKind.ReturnStatement)
+		.filter(stmt => stmt.getText().includes("progress.race(handle.evaluateHandle(h => h.result))"));
 	// Take the last (innermost) match to avoid replacing the outer
 	// `return this.retryWithProgressAndTimeouts(...)` statement whose
 	// getText() also contains the substring.
 	const targetReturnStmt = matchingReturnStmts[matchingReturnStmts.length - 1];
 	if (targetReturnStmt) {
-		targetReturnStmt.replaceWithText('return await progress.race(this._detachedScope.race(handle.evaluateHandle(h => h.result)));');
+		targetReturnStmt.replaceWithText(
+			"return await progress.race(this._detachedScope.race(handle.evaluateHandle(h => h.result)));",
+		);
 	} else {
 		// Upstream may already include _detachedScope wrapping; assert expected shape exists.
 		assertDefined(
 			waitForFunctionExpressionMethod
 				.getDescendantsOfKind(SyntaxKind.ReturnStatement)
-				.find(stmt => stmt.getText().includes('progress.race(this._detachedScope.race(handle.evaluateHandle(h => h.result)))'))
+				.find(stmt =>
+					stmt.getText().includes("progress.race(this._detachedScope.race(handle.evaluateHandle(h => h.result)))"),
+				),
 		);
 	}
 
 	// -- isVisibleInternal Method --
 	const isVisibleInternalMethod = frameClass.getMethodOrThrow("isVisibleInternal");
 	isVisibleInternalMethod.setBodyText(`
+		const { selector, scope } = target;
 		try {
-			const metadata: any = { internal: false, log: [], method: 'isVisible' };
-			const progress2: any = {
-				log: (message: string) => metadata.log.push(message),
-				metadata,
-				race: (promise: any) => Promise.race(Array.isArray(promise) ? promise : [promise]),
-			};
-			progress2.log(\`waiting for \${this._asLocator(selector)}\`);
+			const resolved = await progress.race(this.selectors.resolveInjectedForSelector(target));
+			if (!resolved)
+				return false;
+			const atomicResult = await progress.race(resolved.injected.evaluate((injected, { info, root, frameVisible }) => {
+				const element = injected.querySelector(info.parsed, root || document, info.strict);
+				return element ? { found: true, visible: injected.elementState(element, 'visible', frameVisible).matches } : { found: false, visible: false };
+			}, { info: resolved.info, root: resolved.scope, frameVisible: resolved.frameVisible }));
+			if (atomicResult.found || !resolved.frameVisible)
+				return atomicResult.visible;
+
+			progress.log(\`waiting for \${this._asLocator(selector)}\`);
 			if (selector === ':scope') {
 				const scopeParentNode = (scope as any).parentNode || scope;
 				if (scopeParentNode instanceof dom.ElementHandle) {
 					return await scopeParentNode.evaluateInUtility(([injected, node, { scope: handle }]) => {
-						const state = handle ? injected.elementState(handle, "visible") : { matches: false, received: "error:notconnected" };
+						const state = handle ? injected.elementState(handle, "visible", true) : { matches: false, received: "error:notconnected" };
 						return state.matches;
 					}, { scope });
 				} else {
 					return await scopeParentNode.evaluate((injected, node, { scope: handle }) => {
-						const state = handle ? injected.elementState(handle, "visible") : { matches: false, received: "error:notconnected" };
+						const state = handle ? injected.elementState(handle, "visible", true) : { matches: false, received: "error:notconnected" };
 						return state.matches;
 					}, { scope });
 				}
 			} else {
-				return await this._retryWithoutProgress(progress2, selector, { ...options, performActionPreChecks: false }, async (handle) => {
+				return await this._retryWithoutProgress(progress, selector, { strict: target.strict, performActionPreChecks: false, __patchrightInitialScope: scope }, async (handle) => {
 					if (!handle)
 						return false;
 					if (handle.parentNode instanceof dom.ElementHandle) {
 						return await handle.parentNode.evaluateInUtility(([injected, node, { handle: handle2 }]) => {
-							const state = handle2 ? injected.elementState(handle2, "visible") : { matches: false, received: "error:notconnected" };
+							const state = handle2 ? injected.elementState(handle2, "visible", true) : { matches: false, received: "error:notconnected" };
 							return state.matches;
 						}, { handle });
 					} else {
 						return await handle.parentNode.evaluate((injected, { handle: handle2 }) => {
-							const state = handle2 ? injected.elementState(handle2, "visible") : { matches: false, received: "error:notconnected" };
+							const state = handle2 ? injected.elementState(handle2, "visible", true) : { matches: false, received: "error:notconnected" };
 							return state.matches;
 						}, { handle });
 					}
@@ -773,8 +780,8 @@ export function patchFrames(project: Project) {
 	const evaluateExpressionMethod = frameClass.getMethodOrThrow("evaluateExpression");
 	evaluateExpressionMethod.setBodyText(`
 		try {
-			const context = await this._detachedScope.race(this._context(options.world ?? "main"));
-			return await this._detachedScope.race(context.evaluateExpression(expression, options, arg));
+			const context = await progress.race(this._detachedScope.race(this._context(options.world ?? "main")));
+			return await progress.race(this._detachedScope.race(context.evaluateExpression(expression, options, arg)));
 		} catch (e) {
 			if (e instanceof Error && (this._page.isClosedOrClosingOrCrashed() || this._page.browserContext.isClosingOrClosed() || (this._page.browserContext as any)._browser._startedClosing))
 				throw new TargetClosedError(this._page.closeReason());
@@ -795,6 +802,13 @@ export function patchFrames(project: Project) {
 		}
 	`);
 
+	// -- nonStallingRawEvaluateInExistingMainContext Method --
+	const nonStallingRawEvalMethod = frameClass.getMethodOrThrow("nonStallingRawEvaluateInExistingMainContext");
+	nonStallingRawEvalMethod.getFirstDescendantByKindOrThrow(SyntaxKind.ArrowFunction).setIsAsync(true);
+	assertDefined(
+		nonStallingRawEvalMethod.getDescendantsOfKind(SyntaxKind.VariableDeclaration).find(d => d.getName() === "context"),
+	).setInitializer("await this._context('main')");
+
 	// -- nonStallingEvaluateInExistingContext Method --
 	const nonStallingEvalMethod = frameClass.getMethodOrThrow("nonStallingEvaluateInExistingContext");
 	nonStallingEvalMethod.setBodyText(`
@@ -807,66 +821,10 @@ export function patchFrames(project: Project) {
 		});
 	`);
 
-	// -- queryCount Method --
-	const queryCountMethod = frameClass.getMethodOrThrow("queryCount");
-	queryCountMethod.setBodyText(`
-		const continuePolling = Symbol("continuePolling");
-		const result = await this._retryWithoutProgress(progress, selector, {strict: null, performActionPreChecks: false }, async (result) => {
-			if (!result || !result[0])
-				return 0;
-			return Array.isArray(result[1]) ? result[1].length : 0;
-		}, 'returnAll', continuePolling);
-		return result === continuePolling ? await this.selectors.queryCount(selector, options) : result;
-	`);
-
-	// -- _expectInternal Method --
-	const expectInternalMethod = frameClass.getMethodOrThrow("_expectInternal");
-	expectInternalMethod.setBodyText(`
-		const progressLog = (text: string) => progress.log(text);
-		const callId = progress.metadata.id;
-		// The first expect check, a.k.a. one-shot, always finishes - even when progress is aborted.
-		if (noAbort)
-			progress = nullProgress;
-		const selectorInFrame = selector ? await progress.race(this.selectors.resolveFrameForSelector(selector, { strict: true })) : undefined;
-
-		const { frame, info } = selectorInFrame || { frame: this, info: undefined };
-		const world = options.expression === 'to.have.property' ? 'main' : (info?.world ?? 'utility');
-		const context = await progress.race(frame.context(world));
-		const injected = await progress.race(context.injectedScript());
-
-		const { log, matches, received, missingReceived } = await progress.race(injected.evaluate(async (injected, { info, options, callId }) => {
-			const elements = info ? injected.querySelectorAll(info.parsed, document) : [];
-			if (callId)
-				injected.markTargetElements(new Set(elements), callId);
-			const isArray = options.expression === 'to.have.count' || options.expression.endsWith('.array');
-			let log = '';
-			if (isArray)
-				log = "  locator resolved to " + elements.length + " element" + (elements.length === 1 ? "" : "s");
-			else if (elements.length > 1)
-				throw injected.strictModeViolationError(info!.parsed, elements);
-			else if (elements.length)
-				log = "  locator resolved to " + injected.previewNode(elements[0]);
-			if (info)
-				injected.checkDeprecatedSelectorUsage(info.parsed, elements);
-			return { log, ...await injected.expect(elements[0], options, elements) };
-		}, { info, options, callId }));
-
-		if (log)
-			progressLog(log);
-		// Note: missingReceived avoids \`unexpected value "undefined"\` when element was not found.
-		if (matches === options.isNot) {
-			lastIntermediateResult.errorMessage = missingReceived ? 'Error: element(s) not found' : undefined;
-			lastIntermediateResult.received = received;
-			lastIntermediateResult.isSet = true;
-			if (!missingReceived && !Array.isArray(received?.value))
-				progressLog('  unexpected value "' + renderUnexpectedValue(options.expression, received?.value) + '"');
-		}
-		return { matches, received };
-	`);
-
-	// -- _callOnElementOnceMatches Method --
-	const callOnElementOnceMatchesMethod = frameClass.getMethodOrThrow("_callOnElementOnceMatches");
-	callOnElementOnceMatchesMethod.setBodyText(`
+	// -- _waitForFunctionOnSelector Method --
+	const waitForFunctionOnSelectorMethod = frameClass.getMethodOrThrow("_waitForFunctionOnSelector");
+	waitForFunctionOnSelectorMethod.setBodyText(`
+		const { selector, scope } = target;
 		const callbackText = body.toString();
 		progress.log("waiting for " + this._asLocator(selector));
 		const eventInit = (taskData as any)?.eventInit;
@@ -899,6 +857,28 @@ export function patchFrames(project: Project) {
 			}
 			return null;
 		};
+		if (typeof (taskData as any)?.expression === "string") {
+			const promise = this.retryWithProgressAndBackoff(progress, async (progress, continuePolling) => {
+				const resolved = await progress.race(this.selectors.callOnSelector({ ...target, mainWorld: options.mainWorld, markTargets: "first" }, ({ injected, elements }, { callbackText, taskData }) => {
+					const callback = injected.eval(callbackText) as ElementCallback<T, R>;
+					const element = elements[0];
+					const value = callback(injected, element, taskData);
+					if (!value)
+						return { success: false };
+					const log = "  locator resolved to " + injected.previewNode(element);
+					return { log, success: true, value };
+				}, { callbackText, taskData }));
+				if (!resolved)
+					return continuePolling;
+				const { log, success, value } = resolved.result;
+				if (log)
+					progress.log(log);
+				if (!success)
+					return continuePolling;
+				return value!;
+			});
+			return scope ? scope._context.raceAgainstContextDestroyed(promise) : promise;
+		}
 		if (selector === ":scope" && scope instanceof dom.ElementHandle) {
 			const taskScope = firstEventInitHandle(eventInit);
 			if (taskScope) {
@@ -924,7 +904,7 @@ export function patchFrames(project: Project) {
 		}
 		if (!options?.mainWorld && !eventInitContainsHandle(eventInit)) {
 			const promise = this.retryWithProgressAndBackoff(progress, async (progress, continuePolling) => {
-				const resolved = await progress.race(this.selectors.resolveInjectedForSelector(selector, options, scope));
+				const resolved = await progress.race(this.selectors.resolveInjectedForSelector({ ...target, mainWorld: options.mainWorld }));
 				if (!resolved)
 					return continuePolling;
 				const { log, success, value } = await progress.race(resolved.injected.evaluate((injected, { info, callbackText, taskData, callId, root }) => {
@@ -940,7 +920,7 @@ export function patchFrames(project: Project) {
 				if (log)
 					progress.log(log);
 				if (!success) {
-					const fallbackResult = await this._retryWithoutProgress(progress, selector, { ...options, performActionPreChecks: false, __patchrightInitialScope: scope } as any, async (handle) => {
+					const fallbackResult = await this._retryWithoutProgress(progress, selector, { strict: target.strict, performActionPreChecks: false, __patchrightInitialScope: scope } as any, async (handle) => {
 						if (!handle)
 							return "internal:continuepolling";
 						if (handle.parentNode instanceof dom.ElementHandle) {
@@ -970,7 +950,7 @@ export function patchFrames(project: Project) {
 		}
 		if (options?.mainWorld && eventInitContainsHandle(eventInit)) {
 			const promise = this.retryWithProgressAndBackoff(progress, async (progress, continuePolling) => {
-				const resolved = await progress.race(this.selectors.resolveInjectedForSelector(selector, options, scope));
+				const resolved = await progress.race(this.selectors.resolveInjectedForSelector({ ...target, mainWorld: options.mainWorld }));
 				if (!resolved)
 					return continuePolling;
 				const { log, success, value } = await progress.race(resolved.injected.evaluate((injected, { info, callbackText, taskData, callId, root }) => {
@@ -1034,7 +1014,7 @@ export function patchFrames(project: Project) {
 			}
 		} else {
 
-			promise = this._retryWithProgressIfNotConnected(progress, selector, { ...options, performActionPreChecks: false }, async (progress, handle) => {
+			promise = this._retryWithProgressIfNotConnected(progress, target, { waitForFrameVisible: false, skipActionPreChecks: true }, async (progress, handle) => {
 				if (handle.parentNode instanceof dom.ElementHandle) {
 					if (options?.mainWorld) {
 						const mainContext = await handle._frame.mainContext();
@@ -1096,7 +1076,10 @@ export function patchFrames(project: Project) {
 		name: "_customFindElementsByParsed",
 		isAsync: true,
 		parameters: [
-			{ name: "resolved", type: "{ injected: js.JSHandle<InjectedScript>, info: { parsed: ParsedSelector, strict: boolean }, frame: Frame, scope?: dom.ElementHandle }" },
+			{
+				name: "resolved",
+				type: "{ injected: js.JSHandle<InjectedScript>, info: { parsed: ParsedSelector, strict: boolean }, frame: Frame, scope?: dom.ElementHandle }",
+			},
 			{ name: "client", type: "CRSession" },
 			{ name: "context", type: "dom.FrameExecutionContext" },
 			{ name: "documentScope", type: "dom.ElementHandle" },
@@ -1121,7 +1104,7 @@ export function patchFrames(project: Project) {
 				if (currentScopingElements.length == 0)
 					return [];
 
-				if (partNth > currentScopingElements.length-1 || partNth < -(currentScopingElements.length-1)) {
+				if (partNth > currentScopingElements.length-1 || partNth < -currentScopingElements.length) {
 					if (parsed.capture !== undefined)
 						throw new Error("Can't query n-th element in a request with the capture.");
 					return [];
@@ -1205,31 +1188,34 @@ export function patchFrames(project: Project) {
 
 					// Querying and Sorting the elements by their backendNodeId
 					for (const { handles, parentNode } of queryGroups) {
-						const handlesAmount = await (await handles.getProperty(progress, "length")).jsonValue(progress);
-						for (var i = 0; i < handlesAmount; i++) {
-							let element;
-						  if (parentNode instanceof dom.ElementHandle) {
-								element = await (parentNode as any)._evaluateHandleInUtility(
-									([injected, node, { i, handles: elems }]) => elems[i],
-									{ i, handles }
-								);
-							} else {
-								element = await parentNode.evaluateHandle(
-									(injected, { i, handles: elems }) => elems[i],
-									{ i, handles }
-								);
+						const properties = await handles.internalGetProperties().finally(() => handles.dispose());
+						try {
+							for (const property of properties.values()) {
+								const element = property.asElement() as any;
+								if (!element) {
+									property.dispose();
+									continue;
+								}
+								// For other Functions/Utilities
+								element.parentNode = parentNode;
+								const resolvedElement = await client.send("DOM.describeNode", { objectId: element._objectId, depth: -1 });
+								element.backendNodeId = resolvedElement.node.backendNodeId;
+								element.nodePosition = await this.selectors._findElementPositionInDomTree(element, describedScope.node, context, "");
+								element.nodePositionScopeIsDocument = describedScope.node.nodeName === "#document";
+								elements.push(element);
 							}
-
-							// For other Functions/Utilities
-							element.parentNode = parentNode;
-							const resolvedElement = await client.send("DOM.describeNode", { objectId: element._objectId, depth: -1 });
-							element.backendNodeId = resolvedElement.node.backendNodeId;
-							element.nodePosition = await this.selectors._findElementPositionInDomTree(element, describedScope.node, context, "");
-							elements.push(element);
+						} catch (error) {
+							for (const handle of [...properties.values(), ...elements])
+								handle.dispose();
+							throw error;
 						}
 					}
 				}
 			}
+
+			// A missing position means the DOM changed after describeNode. Retry with a fresh snapshot.
+			if (elements.some(element => element.nodePosition === null && element.nodePositionScopeIsDocument))
+				return [];
 
 			// Sorting elements by their nodePosition, which is a index to the Element in the DOM tree
 			const getParts = (pos) => (pos || '').split('.').filter(Boolean).map(Number);

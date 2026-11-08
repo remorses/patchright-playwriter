@@ -18,7 +18,10 @@ export function patchClock(project: Project) {
 			.getBodyOrThrow()
 			.asKindOrThrow(SyntaxKind.Block)
 			.getStatements()
-			.find((statement) => statement.getKind() === SyntaxKind.IfStatement && statement.getText().includes("this._initScripts.length"))
+			.find(
+				statement =>
+					statement.getKind() === SyntaxKind.IfStatement && statement.getText().includes("this._initScripts.length"),
+			),
 	);
 	installIfNeededGuard.replaceWithText(`
 		if (this._initScripts.length) {
@@ -44,7 +47,7 @@ export function patchClock(project: Project) {
 			const frames = this._browserContext.pages().flatMap((page) => page.frames());
 			await Promise.all(frames.map(async (frame) => {
 				try {
-					await frame.evaluateExpression("");
+					await frame.mainContext();
 				} catch {}
 			}));
 		`);
