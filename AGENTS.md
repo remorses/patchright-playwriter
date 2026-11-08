@@ -15,7 +15,7 @@ The `playwriter.patch` file is the single source of truth for our additions. It 
 
 ```bash
 # full rebuild from scratch (clones playwright, applies all patches, builds)
-PLAYWRIGHT_VERSION=v1.61.0 bash utils/rebuild_local_package.sh
+bash utils/rebuild_local_package.sh  # Playwright version is pinned in the script (PLAYWRIGHT_VERSION overrides)
 
 # the built package is at:
 # playwright/packages/playwright-core/
@@ -29,7 +29,7 @@ cd playwright/packages/playwright-core
 npm publish --access=public
 ```
 
-The package name is `@playwriter/patchright-core`. Version follows the pattern `{playwright-version}-playwriter.{n}`, e.g. `1.61.0-playwriter.1`.
+The package name is `@playwriter/patchright-core`. Version follows the pattern `{playwright-version}-playwriter.{n}`, e.g. `1.64.1-playwriter.1`.
 
 Bump the version in `playwright/packages/playwright-core/package.json` before publishing. The rebuild script does NOT auto-bump; you set it manually or via the playwriter.patch.
 
@@ -44,7 +44,7 @@ git fetch upstream main
 git merge upstream/main
 ```
 
-2. Update `PLAYWRIGHT_VERSION` in `utils/rebuild_local_package.sh` to match patchright's new target version.
+2. Update the pinned `PLAYWRIGHT_VERSION` in `utils/rebuild_local_package.sh` to the version patchright's latest release targets. Never use the newest Playwright release before patchright supports it: playwriter.patch only applies to the version it was made on.
 
 3. Rebuild:
 ```bash
@@ -54,7 +54,8 @@ bash utils/rebuild_local_package.sh
 4. If `playwriter.patch` fails to apply cleanly, resolve conflicts manually:
 ```bash
 cd playwright
-git apply --reject ../playwriter.patch
+# 3-way merge finds the old base blobs when the previous build commits are still in this clone
+git apply --3way ../playwriter.patch
 # fix .rej files manually, then:
 find . -name '*.rej' -delete
 git add -A && git commit -m 'playwriter patches'
@@ -121,3 +122,8 @@ git apply --reject /tmp/new-playwriter-changes.patch
 - `util.inspect` fix preventing env var leaks from ChannelOwner
 - Dialog close race condition handling for shared tabs
 - colorScheme defaults to `no-override` for connectOverCDP
+- `browserType.runWithAbortSignal(signal, fn)`: built on Playwright's native per-call `signal` (zone slot `abortSignal`)
+- binding calls are answered only by the client that exposed the binding (shared tabs)
+- API-mode recorder: no overlay, no highlight loop, no full-page ARIA walk per action, focused-input selector cache, `setInputFiles`, one PollingRecorder per document, 1 s bound in `extendInjectedScript`
+
+Server-side recorder fixes from the playwriter fork (re-enable mode restore, one ProgrammaticRecorderApp per context) are not ported: Playwright 1.64 replaced `_enableRecorder`/`_disableRecorder` with per-connection `_startRecording`/`_stopRecording`, which covers both.

@@ -1,8 +1,8 @@
 diff --git a/docs/src/api/class-browsercontext.md b/docs/src/api/class-browsercontext.md
-index c5e504b..697d1d5 100644
+index 1c36fc50b..8c0f0fd85 100644
 --- a/docs/src/api/class-browsercontext.md
 +++ b/docs/src/api/class-browsercontext.md
-@@ -1020,6 +1020,19 @@ The [origin] to grant permissions to, e.g. "https://example.com".
+@@ -1005,6 +1005,19 @@ The [origin] to grant permissions to, e.g. "https://example.com".
  
  Indicates that the browser context is in the process of closing or has already been closed.
  
@@ -22,11 +22,41 @@ index c5e504b..697d1d5 100644
  ## async method: BrowserContext.newCDPSession
  * since: v1.11
  - returns: <[CDPSession]>
+diff --git a/docs/src/api/class-browsertype.md b/docs/src/api/class-browsertype.md
+index 02868443a..1e503b045 100644
+--- a/docs/src/api/class-browsertype.md
++++ b/docs/src/api/class-browsertype.md
+@@ -445,3 +445,25 @@ use an unguessable token when using this option.
+ - returns: <[string]>
+ 
+ Returns browser name. For example: `'chromium'`, `'webkit'` or `'firefox'`.
++
++## method: BrowserType.runWithAbortSignal
++* since: v1.59
++* langs: js
++- returns: <[any]>
++
++Runs [`param: callback`] so that every Playwright call it makes, including calls from awaits and timers it starts,
++is rejected with an `AbortError` once [`param: signal`] aborts. Calls already running are rejected too, and with an
++in-process browser they are cancelled, so a pending click does not happen later. Route handlers registered inside
++[`param: callback`] are not affected. Returns the result of [`param: callback`].
++
++### param: BrowserType.runWithAbortSignal.signal
++* since: v1.59
++- `signal` <[Object]>
++
++An `AbortSignal`.
++
++### param: BrowserType.runWithAbortSignal.callback
++* since: v1.59
++- `callback` <[function]>
++
++Function to run.
 diff --git a/docs/src/api/class-frame.md b/docs/src/api/class-frame.md
-index c73aa88..ddaa89c 100644
+index db24dd522..6fdfb16fe 100644
 --- a/docs/src/api/class-frame.md
 +++ b/docs/src/api/class-frame.md
-@@ -931,6 +931,13 @@ var contentFrame = await frameElement.ContentFrameAsync();
+@@ -966,6 +966,13 @@ var contentFrame = await frameElement.ContentFrameAsync();
  Console.WriteLine(frame == contentFrame); // -> True
  ```
  
@@ -41,10 +71,10 @@ index c73aa88..ddaa89c 100644
  * since: v1.17
  - returns: <[FrameLocator]>
 diff --git a/docs/src/api/class-locator.md b/docs/src/api/class-locator.md
-index 59a9867..3e3870d 100644
+index a6c731b4e..7c136d38b 100644
 --- a/docs/src/api/class-locator.md
 +++ b/docs/src/api/class-locator.md
-@@ -2265,6 +2265,13 @@ Returns the buffer with the captured screenshot.
+@@ -2439,6 +2439,13 @@ Returns the buffer with the captured screenshot.
  ### option: Locator.screenshot.style = %%-screenshot-option-style-%%
  * since: v1.41
  
@@ -59,10 +89,10 @@ index 59a9867..3e3870d 100644
  * since: v1.14
  
 diff --git a/docs/src/api/class-page.md b/docs/src/api/class-page.md
-index 606bab5..ae5cb04 100644
+index 1a3d68401..fbb9f3490 100644
 --- a/docs/src/api/class-page.md
 +++ b/docs/src/api/class-page.md
-@@ -4480,6 +4480,27 @@ Optional handler function to route the request.
+@@ -4708,6 +4708,27 @@ Optional handler function to route the request.
  
  Optional handler function to route the request.
  
@@ -90,19 +120,335 @@ index 606bab5..ae5cb04 100644
  ## method: Page.url
  * since: v1.8
  - returns: <[string]>
+diff --git a/packages/injected/src/injectedScript.ts b/packages/injected/src/injectedScript.ts
+index 64043ea4f..5afa7d6bf 100644
+--- a/packages/injected/src/injectedScript.ts
++++ b/packages/injected/src/injectedScript.ts
+@@ -106,6 +106,7 @@ export class InjectedScript {
+   readonly window: Window & typeof globalThis;
+   readonly document: Document;
+   readonly consoleApi: ConsoleAPI;
++  _pollingRecorder?: import('./recorder/pollingRecorder').PollingRecorder;
+   private _lastAriaSnapshotForQuery: AriaSnapshot | undefined;
+ 
+   // Recorder must use any external dependencies through InjectedScript.
+@@ -1020,7 +1021,26 @@ export class InjectedScript {
+     input.dispatchEvent(new Event('change', { bubbles: true }));
+   }
+ 
++  // Playwriter: the extension toolbar (light-DOM host, closed shadow root) goes
++  // pointer-events:none while its host has data-playwriter-agent. Set it before
++  // every hit-target check so agent clicks reach the page under the toolbar.
++  // Removed after 1s so the user can click the toolbar again.
++  private _playwriterToolbarTimer: number | undefined;
++  private _markPlaywriterToolbarForAgent() {
++    const toolbars = this.document.querySelectorAll('[data-playwriter-toolbar]');
++    if (!toolbars.length)
++      return;
++    for (const toolbar of toolbars)
++      toolbar.setAttribute('data-playwriter-agent', '');
++    this.window.clearTimeout(this._playwriterToolbarTimer);
++    this._playwriterToolbarTimer = this.window.setTimeout(() => {
++      for (const toolbar of this.document.querySelectorAll('[data-playwriter-toolbar]'))
++        toolbar.removeAttribute('data-playwriter-agent');
++    }, 1000);
++  }
++
+   expectHitTarget(hitPoint: { x: number, y: number }, targetElement: Element) {
++    this._markPlaywriterToolbarForAgent();
+     const roots: (Document | ShadowRoot)[] = [];
+ 
+     // Get all component roots leading to the target element.
+diff --git a/packages/injected/src/recorder/pollingRecorder.ts b/packages/injected/src/recorder/pollingRecorder.ts
+index bc8abb956..8af7701e9 100644
+--- a/packages/injected/src/recorder/pollingRecorder.ts
++++ b/packages/injected/src/recorder/pollingRecorder.ts
+@@ -31,15 +31,41 @@ interface Embedder {
+   __pw_refreshOverlay(): void;
+ }
+ 
++declare global {
++  interface Document {
++    __pwPollingRecorder?: PollingRecorder;
++  }
++}
++
+ export class PollingRecorder implements RecorderDelegate {
+-  private _recorder: Recorder;
+-  private _embedder: Embedder;
++  // Assigned unless the constructor returns an existing instance.
++  private _recorder!: Recorder;
++  private _embedder!: Embedder;
+   private _pollRecorderModeTimer: number | undefined;
+   private _lastStateJSON: string | undefined;
+ 
+   constructor(injectedScript: InjectedScript, options?: { recorderMode?: 'default' | 'api', hideToolbar?: boolean }) {
++    // Playwriter: extendInjectedScript can run again on the same InjectedScript (bfcache
++    // restore, new-document event after goBack). A second instance would add another
++    // listener set and record every click and key twice.
++    const existing = injectedScript._pollingRecorder;
++    if (existing)
++      return existing;
++
++    // Playwriter: each connectOverCDP client creates its own InjectedScript in the same
++    // MAIN-world document, so also dedupe per document. The recorder is only extended in
++    // the MAIN world, so the document expando is shared by all clients. A new document
++    // gets a new flag and new listeners.
++    const doc = injectedScript.document;
++    if (doc.__pwPollingRecorder) {
++      injectedScript._pollingRecorder = doc.__pwPollingRecorder;
++      return doc.__pwPollingRecorder;
++    }
++
+     this._recorder = new Recorder(injectedScript, options);
+     this._embedder = injectedScript.window as any;
++    injectedScript._pollingRecorder = this;
++    doc.__pwPollingRecorder = this;
+ 
+     injectedScript.onGlobalListenersRemoved.add(() => this._recorder.installListeners());
+ 
+diff --git a/packages/injected/src/recorder/recorder.ts b/packages/injected/src/recorder/recorder.ts
+index 9a2957ddb..8baddf4ff 100644
+--- a/packages/injected/src/recorder/recorder.ts
++++ b/packages/injected/src/recorder/recorder.ts
+@@ -662,6 +662,9 @@ class RecordActionTool implements RecorderTool {
+ 
+ class JsonRecordActionTool implements RecorderTool {
+   private _recorder: Recorder;
++  // Playwriter: cache the locator of the focused editable so typing does not regenerate it per key.
++  private _focusedElement: HTMLElement | null = null;
++  private _focusedSelector: string | null = null;
+ 
+   constructor(recorder: Recorder) {
+     this._recorder = recorder;
+@@ -673,9 +676,22 @@ class JsonRecordActionTool implements RecorderTool {
+   }
+ 
+   uninstall() {
++    this._focusedElement = null;
++    this._focusedSelector = null;
+     this._recorder.highlight.install();
+   }
+ 
++  onFocus(event: Event) {
++    const element = this._recorder.deepEventTarget(event);
++    if (!this._isEditable(element)) {
++      this._focusedElement = null;
++      this._focusedSelector = null;
++      return;
++    }
++    this._focusedElement = element;
++    this._focusedSelector = this._generateSelector(element);
++  }
++
+   onClick(event: MouseEvent) {
+     // in webkit, sliding a range element may trigger a click event with a different target if the mouse is released outside the element bounding box.
+     // So we check the hovered element instead, and if it is a range input, we skip click handling
+@@ -689,14 +705,12 @@ class JsonRecordActionTool implements RecorderTool {
+       return;
+ 
+     const checkbox = asCheckbox(element);
+-    const { ariaSnapshot, selector, ref } = this._ariaSnapshot(element);
++    const selector = this._generateSelector(element);
+     if (checkbox && event.detail === 1) {
+       // Interestingly, inputElement.checked is reversed inside this event handler.
+       void this._recorder.recordAction({
+         name: checkbox.checked ? 'check' : 'uncheck',
+         selector,
+-        ref,
+-        ariaSnapshot,
+       });
+       return;
+     }
+@@ -704,8 +718,6 @@ class JsonRecordActionTool implements RecorderTool {
+     void this._recorder.recordAction({
+       name: 'click',
+       selector,
+-      ref,
+-      ariaSnapshot,
+       position: positionForEvent(event),
+       button: buttonForEvent(event),
+       modifiers: modifiersForEvent(event),
+@@ -715,12 +727,10 @@ class JsonRecordActionTool implements RecorderTool {
+ 
+   onContextMenu(event: MouseEvent): void {
+     const element = this._recorder.deepEventTarget(event);
+-    const { ariaSnapshot, selector, ref } = this._ariaSnapshot(element);
++    const selector = this._generateSelector(element);
+     void this._recorder.recordAction({
+       name: 'click',
+       selector,
+-      ref,
+-      ariaSnapshot,
+       position: positionForEvent(event),
+       button: 'right',
+       modifiers: modifiersForEvent(event),
+@@ -731,13 +741,20 @@ class JsonRecordActionTool implements RecorderTool {
+   onInput(event: Event) {
+     const element = this._recorder.deepEventTarget(event);
+ 
+-    const { ariaSnapshot, selector, ref } = this._ariaSnapshot(element);
++    if (element.nodeName === 'INPUT' && (element as HTMLInputElement).type.toLowerCase() === 'file') {
++      void this._recorder.recordAction({
++        name: 'setInputFiles',
++        selector: this._selectorForEditable(element),
++        files: [...((element as HTMLInputElement).files || [])].map(file => file.name),
++      });
++      return;
++    }
++
++    const selector = this._selectorForEditable(element);
+     if (isRangeInput(element)) {
+       void this._recorder.recordAction({
+         name: 'fill',
+         selector,
+-        ref,
+-        ariaSnapshot,
+         text: element.value,
+       });
+       return;
+@@ -751,9 +768,7 @@ class JsonRecordActionTool implements RecorderTool {
+ 
+       void this._recorder.recordAction({
+         name: 'fill',
+-        ref,
+         selector,
+-        ariaSnapshot,
+         text: element.isContentEditable ? element.innerText : (element as HTMLInputElement).value,
+       });
+       return;
+@@ -764,8 +779,6 @@ class JsonRecordActionTool implements RecorderTool {
+       void this._recorder.recordAction({
+         name: 'select',
+         selector,
+-        ref,
+-        ariaSnapshot,
+         options: [...selectElement.selectedOptions].map(option => option.value),
+       });
+       return;
+@@ -777,7 +790,7 @@ class JsonRecordActionTool implements RecorderTool {
+       return;
+ 
+     const element = this._recorder.deepEventTarget(event);
+-    const { ariaSnapshot, selector, ref } = this._ariaSnapshot(element);
++    const selector = this._isEditable(element) ? this._selectorForEditable(element) : this._generateSelector(element);
+ 
+     // Similarly to click, trigger checkbox on key event, not input.
+     if (event.key === ' ') {
+@@ -786,8 +799,6 @@ class JsonRecordActionTool implements RecorderTool {
+         void this._recorder.recordAction({
+           name: checkbox.checked ? 'uncheck' : 'check',
+           selector,
+-          ref,
+-          ariaSnapshot,
+         });
+         return;
+       }
+@@ -796,8 +807,6 @@ class JsonRecordActionTool implements RecorderTool {
+     void this._recorder.recordAction({
+       name: 'press',
+       selector,
+-      ref,
+-      ariaSnapshot,
+       key: event.key,
+       modifiers: modifiersForEvent(event),
+     });
+@@ -847,12 +856,20 @@ class JsonRecordActionTool implements RecorderTool {
+     return false;
+   }
+ 
+-  private _ariaSnapshot(element: HTMLElement): { ariaSnapshot: string, selector: string, ref?: string };
+-  private _ariaSnapshot(element: HTMLElement | undefined): { ariaSnapshot: string, selector?: string, ref?: string } {
+-    const { ariaSnapshot, refs } = this._recorder.injectedScript.ariaSnapshotForRecorder();
+-    const ref = element ? refs.get(element) : undefined;
+-    const elementInfo = element ? this._recorder.injectedScript.generateSelector(element, { testIdAttributeName: this._recorder.state.testIdAttributeName }) : undefined;
+-    return { ariaSnapshot, selector: elementInfo?.selector, ref };
++  // Playwriter: no full-page ARIA snapshot per action. Reuse the focused-element locator while typing.
++  private _selectorForEditable(element: HTMLElement): string {
++    if (this._focusedElement === element && this._focusedSelector)
++      return this._focusedSelector;
++    const selector = this._generateSelector(element);
++    this._focusedElement = element;
++    this._focusedSelector = selector;
++    return selector;
++  }
++
++  private _generateSelector(element: HTMLElement): string {
++    return this._recorder.injectedScript.generateSelector(element, {
++      testIdAttributeName: this._recorder.state.testIdAttributeName,
++    }).selector;
+   }
+ }
+ 
+@@ -1288,8 +1305,10 @@ export class Recorder {
+   };
+   readonly document: Document;
+   private _delegate: RecorderDelegate = {};
++  private _recorderMode: 'default' | 'api';
+ 
+   constructor(injectedScript: InjectedScript, options?: { recorderMode?: 'default' | 'api', hideToolbar?: boolean }) {
++    this._recorderMode = options?.recorderMode ?? 'default';
+     this.document = injectedScript.document;
+     this.injectedScript = injectedScript;
+     this.highlight = injectedScript.createHighlight();
+@@ -1306,7 +1325,8 @@ export class Recorder {
+     };
+     this._currentTool = this._tools.none;
+     this._currentTool.install?.();
+-    if (injectedScript.window.top === injectedScript.window && !options?.hideToolbar) {
++    // Playwriter: API mode has no overlay toolbar, the extension shows its own recording UI.
++    if (this._recorderMode !== 'api' && injectedScript.window.top === injectedScript.window && !options?.hideToolbar) {
+       this.overlay = new Overlay(this);
+       this.overlay.setUIState(this.state);
+     }
+@@ -1345,14 +1365,17 @@ export class Recorder {
+     ];
+ 
+     this.highlight.install();
+-    // some frameworks erase the DOM on hydration, this ensures it's reattached
+-    let recreationInterval: number | undefined;
+-    const recreate = () => {
+-      this.highlight.install();
++    // Playwriter: API mode uninstalls the highlight; this loop would put it back every 500ms.
++    if (this._recorderMode !== 'api') {
++      // some frameworks erase the DOM on hydration, this ensures it's reattached
++      let recreationInterval: number | undefined;
++      const recreate = () => {
++        this.highlight.install();
++        recreationInterval = this.injectedScript.utils.builtins.setTimeout(recreate, 500);
++      };
+       recreationInterval = this.injectedScript.utils.builtins.setTimeout(recreate, 500);
+-    };
+-    recreationInterval = this.injectedScript.utils.builtins.setTimeout(recreate, 500);
+-    this._listeners.push(() => this.injectedScript.utils.builtins.clearTimeout(recreationInterval));
++      this._listeners.push(() => this.injectedScript.utils.builtins.clearTimeout(recreationInterval));
++    }
+ 
+     this.highlight.appendChild(createSvgElement(this.document, clipPaths));
+     this.overlay?.install();
+@@ -1573,6 +1596,9 @@ export class Recorder {
+   }
+ 
+   private _computeAutoExpectPrecondition(action: actions.Action, autoExpect: boolean): string | undefined {
++    // Playwriter: API mode skips the full-page ARIA walk per action. Playwriter snapshots after the action.
++    if (this._recorderMode === 'api')
++      return;
+     const previousSnapshot = this._lastActionAutoexpectSnapshot;
+     this._lastActionAutoexpectSnapshot = this._captureAutoExpectSnapshot();
+     if (!autoExpect || isAssertAction(action) || !this._lastActionAutoexpectSnapshot)
 diff --git a/packages/isomorphic/protocolMetainfo.ts b/packages/isomorphic/protocolMetainfo.ts
-index 95683a5..5229237 100644
+index e8b0ae8c3..3a0d2730d 100644
 --- a/packages/isomorphic/protocolMetainfo.ts
 +++ b/packages/isomorphic/protocolMetainfo.ts
-@@ -98,6 +98,7 @@ export const methodMetainfo = new Map<string, MethodMetainfo>([
-   ['BrowserContext.disableRecorder', { internal: true, }],
+@@ -102,6 +102,7 @@ export const methodMetainfo = new Map<string, MethodMetainfo>([
+   ['BrowserContext.stopRecording', { internal: true, }],
    ['BrowserContext.exposeConsoleApi', { internal: true, }],
    ['BrowserContext.newCDPSession', { title: 'Create CDP session', group: 'configuration', }],
 +  ['BrowserContext.getExistingCDPSession', { title: 'Get existing CDP session', }],
    ['BrowserContext.createTempFiles', { internal: true, }],
    ['BrowserContext.updateSubscription', { internal: true, }],
    ['BrowserContext.clockFastForward', { title: 'Fast forward clock "{ticksNumber|ticksString}"', }],
-@@ -304,6 +305,8 @@ export const methodMetainfo = new Map<string, MethodMetainfo>([
+@@ -313,6 +314,8 @@ export const methodMetainfo = new Map<string, MethodMetainfo>([
    ['Page.webStorageSetItem', { title: 'Set WebStorage item', group: 'configuration', }],
    ['Page.webStorageRemoveItem', { title: 'Remove WebStorage item', group: 'configuration', }],
    ['Page.webStorageClear', { title: 'Clear WebStorage', group: 'configuration', }],
@@ -112,10 +458,10 @@ index 95683a5..5229237 100644
    ['Playwright.newRequest', { title: 'Create request context', }],
    ['DebugController.initialize', { internal: true, }],
 diff --git a/packages/playwright-client/types/types.d.ts b/packages/playwright-client/types/types.d.ts
-index 0bff9d3..3be8933 100644
+index 5d89ffc88..978a83229 100644
 --- a/packages/playwright-client/types/types.d.ts
 +++ b/packages/playwright-client/types/types.d.ts
-@@ -4255,6 +4255,11 @@ export interface Page {
+@@ -4698,6 +4698,11 @@ export interface Page {
      timeout?: number;
    }): Promise<Array<string>>;
  
@@ -127,7 +473,7 @@ index 0bff9d3..3be8933 100644
    /**
     * **NOTE** Use locator-based
     * [locator.setChecked(checked[, options])](https://playwright.dev/docs/api/class-locator#locator-set-checked)
-@@ -4590,6 +4595,11 @@ export interface Page {
+@@ -5093,6 +5098,11 @@ export interface Page {
      trial?: boolean;
    }): Promise<void>;
  
@@ -139,7 +485,7 @@ index 0bff9d3..3be8933 100644
    /**
     * **NOTE** Use locator-based
     * [locator.textContent([options])](https://playwright.dev/docs/api/class-locator#locator-text-content) instead. Read
-@@ -5258,6 +5268,11 @@ export interface Page {
+@@ -5860,6 +5870,11 @@ export interface Page {
  
    mouse: Mouse;
  
@@ -151,7 +497,7 @@ index 0bff9d3..3be8933 100644
    /**
     * API testing helper associated with this page. This method returns the same instance as
     * [browserContext.request](https://playwright.dev/docs/api/class-browsercontext#browser-context-request) on the
-@@ -6636,6 +6651,11 @@ export interface Frame {
+@@ -7380,6 +7395,11 @@ export interface Frame {
     */
    frameElement(): Promise<ElementHandle>;
  
@@ -163,7 +509,7 @@ index 0bff9d3..3be8933 100644
    /**
     * When working with iframes, you can create a frame locator that will enter the iframe and allow selecting elements
     * in that iframe.
-@@ -9259,6 +9279,12 @@ export interface BrowserContext {
+@@ -10333,6 +10353,12 @@ export interface BrowserContext {
     */
    exposeFunction(name: string, callback: Function): Promise<Disposable>;
  
@@ -176,7 +522,7 @@ index 0bff9d3..3be8933 100644
    /**
     * Grants specified permissions to the browser context. Only grants corresponding permissions to the given origin if
     * specified.
-@@ -14914,6 +14940,11 @@ export interface Locator {
+@@ -16859,6 +16885,11 @@ export interface Locator {
      timeout?: number;
    }): Promise<Array<string>>;
  
@@ -188,7 +534,29 @@ index 0bff9d3..3be8933 100644
    /**
     * This method waits for [actionability](https://playwright.dev/docs/actionability) checks, then focuses the element and selects all its
     * text content.
-@@ -17241,6 +17272,13 @@ export type AndroidKey =
+@@ -17565,6 +17596,21 @@ export interface BrowserType<Unused = {}> {
+    * @param options
+    */
+   connect(options: ConnectOptions & { wsEndpoint?: string }): Promise<Browser>;
++  /**
++   * Runs
++   * [`callback`](https://playwright.dev/docs/api/class-browsertype#browser-type-run-with-abort-signal-option-callback)
++   * so that every Playwright call it makes, including calls from awaits and timers it starts, is rejected with an
++   * `AbortError` once
++   * [`signal`](https://playwright.dev/docs/api/class-browsertype#browser-type-run-with-abort-signal-option-signal)
++   * aborts. Calls already running are rejected too, and with an in-process browser they are cancelled, so a pending
++   * click does not happen later. Route handlers registered inside
++   * [`callback`](https://playwright.dev/docs/api/class-browsertype#browser-type-run-with-abort-signal-option-callback)
++   * are not affected. Returns the result of
++   * [`callback`](https://playwright.dev/docs/api/class-browsertype#browser-type-run-with-abort-signal-option-callback).
++   * @param signal An `AbortSignal`.
++   * @param callback Function to run.
++   */
++  runWithAbortSignal<R>(signal: AbortSignal, callback: () => R): R;
+   /**
+    * A path where Playwright expects to find a bundled browser executable.
+    */
+@@ -19448,6 +19494,13 @@ export type AndroidKey =
  export const _electron: Electron;
  export const _android: Android;
  
@@ -203,16 +571,16 @@ index 0bff9d3..3be8933 100644
  export {};
  
 diff --git a/packages/playwright-core/package.json b/packages/playwright-core/package.json
-index cf72e5e..51a06fa 100644
+index d9a21b1c1..398555b32 100644
 --- a/packages/playwright-core/package.json
 +++ b/packages/playwright-core/package.json
 @@ -1,17 +1,17 @@
  {
 -  "name": "playwright-core",
--  "version": "1.61.0",
+-  "version": "1.64.1",
 -  "description": "A high-level API to automate web browsers",
 +  "name": "@playwriter/patchright-core",
-+  "version": "1.61.0-playwriter.1",
++  "version": "1.64.1-playwriter.1",
 +  "description": "Patchright (undetected Playwright) with Playwriter extensions",
    "repository": {
      "type": "git",
@@ -222,7 +590,7 @@ index cf72e5e..51a06fa 100644
 -  "homepage": "https://playwright.dev",
 +  "homepage": "https://playwriter.dev",
    "engines": {
-     "node": ">=18"
+     "node": ">=20"
    },
    "author": {
 -    "name": "Microsoft Corporation"
@@ -231,28 +599,51 @@ index cf72e5e..51a06fa 100644
    "license": "Apache-2.0",
    "exports": {
 diff --git a/packages/playwright-core/src/client/browserContext.ts b/packages/playwright-core/src/client/browserContext.ts
-index d4fbe06..4ae5330 100644
+index 264fd7a59..c318dce0f 100644
 --- a/packages/playwright-core/src/client/browserContext.ts
 +++ b/packages/playwright-core/src/client/browserContext.ts
-@@ -490,6 +490,13 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
+@@ -529,6 +529,13 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
      return CDPSession.from(result.session);
    }
  
 +  async getExistingCDPSession(page: Page | Frame): Promise<api.CDPSession> {
 +    if (!(page instanceof Page) && !(page instanceof Frame))
 +      throw new Error('page: expected Page or Frame');
-+    const result = await this._channel.getExistingCDPSession(page instanceof Page ? { page: page._channel } : { frame: page._channel });
++    const result = await this._channel.getExistingCDPSession(page instanceof Page ? { page: page._channel } : { frame: page._channel }, kNoTimeout);
 +    return CDPSession.from(result.session);
 +  }
 +
    _onClose() {
      this._closingStatus = 'closed';
      this._browser?._contexts.delete(this);
+diff --git a/packages/playwright-core/src/client/browserType.ts b/packages/playwright-core/src/client/browserType.ts
+index 37c691c78..15ce6c411 100644
+--- a/packages/playwright-core/src/client/browserType.ts
++++ b/packages/playwright-core/src/client/browserType.ts
+@@ -17,6 +17,7 @@
+ import path from 'path';
+ 
+ import { assert } from '@isomorphic/assert';
++import { currentZone } from '@utils/zones';
+ import { headersObjectToArray } from '@isomorphic/headers';
+ import { Browser } from './browser';
+ import { BrowserContext, prepareBrowserContextParams } from './browserContext';
+@@ -63,6 +64,10 @@ export class BrowserType extends ChannelOwner<channels.BrowserTypeChannel> imple
+     return this._initializer.name;
+   }
+ 
++  runWithAbortSignal<R>(signal: AbortSignal, callback: () => R): R {
++    return currentZone().with('abortSignal', signal).run(callback);
++  }
++
+   async launch(options: LaunchOptions = {}): Promise<Browser> {
+     assert(!(options as any).userDataDir, 'userDataDir option is not supported in `browserType.launch`. Use `browserType.launchPersistentContext` instead');
+     assert(!(options as any).port, 'Cannot specify a port without launching as a server.');
 diff --git a/packages/playwright-core/src/client/channelOwner.ts b/packages/playwright-core/src/client/channelOwner.ts
-index 7542265..3e22ad5 100644
+index 079c4e36c..da01b19ec 100644
 --- a/packages/playwright-core/src/client/channelOwner.ts
 +++ b/packages/playwright-core/src/client/channelOwner.ts
-@@ -143,6 +143,15 @@ export abstract class ChannelOwner<T extends channels.Channel = channels.Channel
+@@ -155,6 +155,15 @@ export abstract class ChannelOwner<T extends channels.Channel = channels.Channel
    }
  
    private _createChannel(base: Object): T {
@@ -268,7 +659,7 @@ index 7542265..3e22ad5 100644
      const channel = new Proxy(base, {
        get: (obj: any, prop: string | symbol) => {
          if (typeof prop === 'string') {
-@@ -217,6 +226,24 @@ export abstract class ChannelOwner<T extends channels.Channel = channels.Channel
+@@ -233,6 +242,24 @@ export abstract class ChannelOwner<T extends channels.Channel = channels.Channel
        _guid: this._guid,
      };
    }
@@ -292,20 +683,323 @@ index 7542265..3e22ad5 100644
 +  }
  }
  
- function logApiCall(platform: Platform, logger: Logger | undefined, message: string) {
+ function logApiCall(logger: Logger | undefined, message: string) {
+diff --git a/packages/playwright-core/src/client/channels.d.ts b/packages/playwright-core/src/client/channels.d.ts
+index dd93e916e..d8527f741 100644
+--- a/packages/playwright-core/src/client/channels.d.ts
++++ b/packages/playwright-core/src/client/channels.d.ts
+@@ -437,6 +437,7 @@ export type AndroidDeviceLaunchBrowserParams = {
+   serviceWorkers?: 'allow' | 'block',
+   selectorEngines?: SelectorEngine[],
+   testIdAttributeName?: string,
++  focusControl?: boolean,
+   pkg?: string,
+   args?: string[],
+   proxy?: {
+@@ -510,6 +511,7 @@ export type AndroidDeviceLaunchBrowserOptions = {
+   serviceWorkers?: 'allow' | 'block',
+   selectorEngines?: SelectorEngine[],
+   testIdAttributeName?: string,
++  focusControl?: boolean,
+   pkg?: string,
+   args?: string[],
+   proxy?: {
+@@ -940,6 +942,7 @@ export type BrowserNewContextParams = {
+   serviceWorkers?: 'allow' | 'block',
+   selectorEngines?: SelectorEngine[],
+   testIdAttributeName?: string,
++  focusControl?: boolean,
+   proxy?: {
+     server: string,
+     bypass?: string,
+@@ -1016,6 +1019,7 @@ export type BrowserNewContextOptions = {
+   serviceWorkers?: 'allow' | 'block',
+   selectorEngines?: SelectorEngine[],
+   testIdAttributeName?: string,
++  focusControl?: boolean,
+   proxy?: {
+     server: string,
+     bypass?: string,
+@@ -1095,6 +1099,7 @@ export type BrowserNewContextForReuseParams = {
+   serviceWorkers?: 'allow' | 'block',
+   selectorEngines?: SelectorEngine[],
+   testIdAttributeName?: string,
++  focusControl?: boolean,
+   proxy?: {
+     server: string,
+     bypass?: string,
+@@ -1171,6 +1176,7 @@ export type BrowserNewContextForReuseOptions = {
+   serviceWorkers?: 'allow' | 'block',
+   selectorEngines?: SelectorEngine[],
+   testIdAttributeName?: string,
++  focusControl?: boolean,
+   proxy?: {
+     server: string,
+     bypass?: string,
+@@ -1289,6 +1295,7 @@ export type BrowserContextInitializer = {
+     serviceWorkers?: 'allow' | 'block',
+     selectorEngines?: SelectorEngine[],
+     testIdAttributeName?: string,
++    focusControl?: boolean,
+   },
+ };
+ export interface BrowserContextEventTarget {
+@@ -1335,6 +1342,7 @@ export interface BrowserContextChannel extends BrowserContextEventTarget, Channe
+   stopRecording(params: BrowserContextStopRecordingParams, options: TimeoutOptions): Promise<BrowserContextStopRecordingResult>;
+   exposeConsoleApi(params: BrowserContextExposeConsoleApiParams, options: TimeoutOptions): Promise<BrowserContextExposeConsoleApiResult>;
+   newCDPSession(params: BrowserContextNewCDPSessionParams, options: TimeoutOptions): Promise<BrowserContextNewCDPSessionResult>;
++  getExistingCDPSession(params: BrowserContextGetExistingCDPSessionParams, options: TimeoutOptions): Promise<BrowserContextGetExistingCDPSessionResult>;
+   createTempFiles(params: BrowserContextCreateTempFilesParams, options: TimeoutOptions): Promise<BrowserContextCreateTempFilesResult>;
+   updateSubscription(params: BrowserContextUpdateSubscriptionParams, options: TimeoutOptions): Promise<BrowserContextUpdateSubscriptionResult>;
+   clockFastForward(params: BrowserContextClockFastForwardParams, options: TimeoutOptions): Promise<BrowserContextClockFastForwardResult>;
+@@ -1658,6 +1666,17 @@ export type BrowserContextNewCDPSessionOptions = {
+ export type BrowserContextNewCDPSessionResult = {
+   session: CDPSessionChannel,
+ };
++export type BrowserContextGetExistingCDPSessionParams = {
++  page?: PageChannel,
++  frame?: FrameChannel,
++};
++export type BrowserContextGetExistingCDPSessionOptions = {
++  page?: PageChannel,
++  frame?: FrameChannel,
++};
++export type BrowserContextGetExistingCDPSessionResult = {
++  session: CDPSessionChannel,
++};
+ export type BrowserContextCreateTempFilesParams = {
+   rootDirName?: string,
+   items: {
+@@ -1948,6 +1967,7 @@ export type BrowserTypeLaunchPersistentContextParams = {
+   serviceWorkers?: 'allow' | 'block',
+   selectorEngines?: SelectorEngine[],
+   testIdAttributeName?: string,
++  focusControl?: boolean,
+   userDataDir: string,
+   slowMo?: number,
+ };
+@@ -2037,6 +2057,7 @@ export type BrowserTypeLaunchPersistentContextOptions = {
+   serviceWorkers?: 'allow' | 'block',
+   selectorEngines?: SelectorEngine[],
+   testIdAttributeName?: string,
++  focusControl?: boolean,
+   slowMo?: number,
+ };
+ export type BrowserTypeLaunchPersistentContextResult = {
+@@ -2276,6 +2297,7 @@ export interface ElectronApplicationEvents {
+ export type FrameInitializer = {
+   url: string,
+   name: string,
++  frameId: string,
+   parentFrame?: FrameChannel,
+   loadStates: LifecycleEvent[],
+ };
+@@ -2369,9 +2391,11 @@ export type FrameEvalOnSelectorAllParams = {
+   expression: string,
+   isFunction?: boolean,
+   arg: SerializedArgument,
++  isolatedContext?: boolean,
+ };
+ export type FrameEvalOnSelectorAllOptions = {
+   isFunction?: boolean,
++  isolatedContext?: boolean,
+ };
+ export type FrameEvalOnSelectorAllResult = {
+   value: SerializedValue,
+@@ -2582,9 +2606,11 @@ export type FrameEvaluateExpressionParams = {
+   expression: string,
+   isFunction?: boolean,
+   arg: SerializedArgument,
++  isolatedContext?: boolean,
+ };
+ export type FrameEvaluateExpressionOptions = {
+   isFunction?: boolean,
++  isolatedContext?: boolean,
+ };
+ export type FrameEvaluateExpressionResult = {
+   value: SerializedValue,
+@@ -2593,9 +2619,11 @@ export type FrameEvaluateExpressionHandleParams = {
+   expression: string,
+   isFunction?: boolean,
+   arg: SerializedArgument,
++  isolatedContext?: boolean,
+ };
+ export type FrameEvaluateExpressionHandleOptions = {
+   isFunction?: boolean,
++  isolatedContext?: boolean,
+ };
+ export type FrameEvaluateExpressionHandleResult = {
+   handle: JSHandleChannel,
+@@ -3065,9 +3093,11 @@ export type JSHandleEvaluateExpressionParams = {
+   expression: string,
+   isFunction?: boolean,
+   arg: SerializedArgument,
++  isolatedContext?: boolean,
+ };
+ export type JSHandleEvaluateExpressionOptions = {
+   isFunction?: boolean,
++  isolatedContext?: boolean,
+ };
+ export type JSHandleEvaluateExpressionResult = {
+   value: SerializedValue,
+@@ -3076,9 +3106,11 @@ export type JSHandleEvaluateExpressionHandleParams = {
+   expression: string,
+   isFunction?: boolean,
+   arg: SerializedArgument,
++  isolatedContext?: boolean,
+ };
+ export type JSHandleEvaluateExpressionHandleOptions = {
+   isFunction?: boolean,
++  isolatedContext?: boolean,
+ };
+ export type JSHandleEvaluateExpressionHandleResult = {
+   handle: JSHandleChannel,
+@@ -3751,12 +3783,14 @@ export type RouteContinueParams = {
+   headers?: NameValue[],
+   postData?: Binary,
+   isFallback: boolean,
++  patchrightInitScript?: boolean,
+ };
+ export type RouteContinueOptions = {
+   url?: string,
+   method?: string,
+   headers?: NameValue[],
+   postData?: Binary,
++  patchrightInitScript?: boolean,
+ };
+ export type RouteContinueResult = void;
+ export type RouteFulfillParams = {
+@@ -3967,6 +4001,8 @@ export type PageInitializer = {
+   isClosed: boolean,
+   opener?: PageChannel,
+   video?: ArtifactChannel,
++  targetId?: string,
++  sessionId?: string,
+ };
+ export interface PageEventTarget {
+   on(event: 'bindingCall', callback: (params: PageBindingCallEvent) => void): this;
+@@ -3982,6 +4018,7 @@ export interface PageEventTarget {
+   on(event: 'screencastFrame', callback: (params: PageScreencastFrameEvent) => void): this;
+   on(event: 'webSocketRoute', callback: (params: PageWebSocketRouteEvent) => void): this;
+   on(event: 'webSocket', callback: (params: PageWebSocketEvent) => void): this;
++  on(event: 'mouseActionRequest', callback: (params: PageMouseActionRequestEvent) => void): this;
+   on(event: 'worker', callback: (params: PageWorkerEvent) => void): this;
+ }
+ export interface PageChannel extends PageEventTarget, Channel {
+@@ -4045,6 +4082,8 @@ export interface PageChannel extends PageEventTarget, Channel {
+   webStorageSetItem(params: PageWebStorageSetItemParams, options: TimeoutOptions): Promise<PageWebStorageSetItemResult>;
+   webStorageRemoveItem(params: PageWebStorageRemoveItemParams, options: TimeoutOptions): Promise<PageWebStorageRemoveItemResult>;
+   webStorageClear(params: PageWebStorageClearParams, options: TimeoutOptions): Promise<PageWebStorageClearResult>;
++  setOnMouseAction(params: PageSetOnMouseActionParams, options: TimeoutOptions): Promise<PageSetOnMouseActionResult>;
++  mouseActionDone(params: PageMouseActionDoneParams, options: TimeoutOptions): Promise<PageMouseActionDoneResult>;
+ }
+ export type PageBindingCallEvent = {
+   binding: BindingCallChannel,
+@@ -4091,6 +4130,13 @@ export type PageWebSocketRouteEvent = {
+ export type PageWebSocketEvent = {
+   webSocket: WebSocketChannel,
+ };
++export type PageMouseActionRequestEvent = {
++  id: number,
++  type: 'move' | 'down' | 'up' | 'wheel',
++  x: number,
++  y: number,
++  button: 'left' | 'right' | 'middle' | 'none',
++};
+ export type PageWorkerEvent = {
+   worker: WorkerChannel,
+ };
+@@ -4717,6 +4763,20 @@ export type PageWebStorageClearOptions = {
+ 
+ };
+ export type PageWebStorageClearResult = void;
++export type PageSetOnMouseActionParams = {
++  enabled: boolean,
++};
++export type PageSetOnMouseActionOptions = {
++
++};
++export type PageSetOnMouseActionResult = void;
++export type PageMouseActionDoneParams = {
++  id: number,
++};
++export type PageMouseActionDoneOptions = {
++
++};
++export type PageMouseActionDoneResult = void;
+ 
+ export interface PageEvents {
+   'bindingCall': PageBindingCallEvent;
+@@ -4732,6 +4792,7 @@ export interface PageEvents {
+   'screencastFrame': PageScreencastFrameEvent;
+   'webSocketRoute': PageWebSocketRouteEvent;
+   'webSocket': PageWebSocketEvent;
++  'mouseActionRequest': PageMouseActionRequestEvent;
+   'worker': PageWorkerEvent;
+ }
+ 
+@@ -5336,9 +5397,11 @@ export type WorkerEvaluateExpressionParams = {
+   expression: string,
+   isFunction?: boolean,
+   arg: SerializedArgument,
++  isolatedContext?: boolean,
+ };
+ export type WorkerEvaluateExpressionOptions = {
+   isFunction?: boolean,
++  isolatedContext?: boolean,
+ };
+ export type WorkerEvaluateExpressionResult = {
+   value: SerializedValue,
+@@ -5347,9 +5410,11 @@ export type WorkerEvaluateExpressionHandleParams = {
+   expression: string,
+   isFunction?: boolean,
+   arg: SerializedArgument,
++  isolatedContext?: boolean,
+ };
+ export type WorkerEvaluateExpressionHandleOptions = {
+   isFunction?: boolean,
++  isolatedContext?: boolean,
+ };
+ export type WorkerEvaluateExpressionHandleResult = {
+   handle: JSHandleChannel,
+diff --git a/packages/playwright-core/src/client/connection.ts b/packages/playwright-core/src/client/connection.ts
+index 425c87d6f..0954ed9ba 100644
+--- a/packages/playwright-core/src/client/connection.ts
++++ b/packages/playwright-core/src/client/connection.ts
+@@ -18,7 +18,7 @@ import colors from 'colors/safe';
+ import { rewriteErrorMessage } from '@utils/stackTrace';
+ import { isUnderTest } from '@utils/debug';
+ import { debugLogger } from '@utils/debugLogger';
+-import { emptyZone } from '@utils/zones';
++import { currentZone, emptyZone } from '@utils/zones';
+ import { ValidationError, findValidator, maybeFindValidator } from '@protocol/validator';
+ import { createCallIdGenerator } from '@isomorphic/trace/traceUtils';
+ import { EventEmitter } from './eventEmitter';
+@@ -186,7 +186,10 @@ export class Connection extends EventEmitter {
+     if (object._wasCollected)
+       throw new Error('The object has been collected to prevent unbounded heap growth.');
+ 
+-    const signal = options.signal;
++    // Playwriter: calls inside browserType.runWithAbortSignal() also abort with the zone signal.
++    // __waitInfo__ is bookkeeping that must reach the server even after an abort.
++    const zoneSignal = method === '__waitInfo__' ? undefined : currentZone().data<AbortSignal>('abortSignal');
++    const signal = options.signal && zoneSignal ? AbortSignal.any([options.signal, zoneSignal]) : options.signal ?? zoneSignal;
+     if (signal?.aborted)
+       throw new AbortError(undefined, { cause: signal.reason });
+ 
 diff --git a/packages/playwright-core/src/client/frame.ts b/packages/playwright-core/src/client/frame.ts
-index 25b511b..999da8e 100644
+index d683ca509..9e321f8bb 100644
 --- a/packages/playwright-core/src/client/frame.ts
 +++ b/packages/playwright-core/src/client/frame.ts
-@@ -55,6 +55,7 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
-   _detached = false;
+@@ -87,6 +87,7 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
    _childFrames = new Set<Frame>();
    _page: Page | undefined;
+   readonly webmcp: WebMCP;
 +  private _frameId: string;
  
    static from(frame: channels.FrameChannel): Frame {
      return (frame as any)._object;
-@@ -74,6 +75,7 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
+@@ -106,6 +107,7 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
      this._name = initializer.name;
      this._url = initializer.url;
      this._loadStates = new Set(initializer.loadStates);
@@ -313,7 +1007,7 @@ index 25b511b..999da8e 100644
      this._channel.on('loadstate', event => {
        if (event.add) {
          this._loadStates.add(event.add);
-@@ -103,6 +105,10 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
+@@ -137,6 +139,10 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
      return this._page!;
    }
  
@@ -321,14 +1015,14 @@ index 25b511b..999da8e 100644
 +    return this._frameId;
 +  }
 +
-   _timeout(options?: TimeoutOptions): number {
-     const timeoutSettings = this._page?._timeoutSettings || new TimeoutSettings(this._platform);
+   _timeout(options?: TimeoutOptions): channels.TimeoutOptions {
+     const timeoutSettings = this._page?._timeoutSettings || new TimeoutSettings();
      return timeoutSettings.timeout(options || {});
 diff --git a/packages/playwright-core/src/client/locator.ts b/packages/playwright-core/src/client/locator.ts
-index b966b17..aee1462 100644
+index 0c541c688..9c98ac1f0 100644
 --- a/packages/playwright-core/src/client/locator.ts
 +++ b/packages/playwright-core/src/client/locator.ts
-@@ -99,6 +99,10 @@ export class Locator implements api.Locator {
+@@ -124,6 +124,10 @@ export class Locator implements api.Locator {
      return this._frame.page();
    }
  
@@ -337,13 +1031,27 @@ index b966b17..aee1462 100644
 +  }
 +
    async boundingBox(options?: TimeoutOptions): Promise<Rect | null> {
-     return await this._withElement(h => h.boundingBox(), { title: 'Bounding box', timeout: options?.timeout });
-   }
+     return await this._withElement(h => h.boundingBox(), {
+       title: 'Bounding box',
+diff --git a/packages/playwright-core/src/client/network.ts b/packages/playwright-core/src/client/network.ts
+index 420149959..a63d7cada 100644
+--- a/packages/playwright-core/src/client/network.ts
++++ b/packages/playwright-core/src/client/network.ts
+@@ -878,7 +878,8 @@ export class RouteHandler {
+     this._times = times;
+     this.url = url;
+     this.handler = handler;
+-    this._savedZone = currentZone().without('apiZone');
++    // Playwriter: routes outlive the code that registered them, so they never inherit its abort signal.
++    this._savedZone = currentZone().without('apiZone').without('abortSignal');
+     // Eagerly validate string globs so that invalid patterns throw at the call site
+     // (e.g. page.route()) rather than silently aborting requests later.
+     if (typeof url === 'string') resolveGlobToRegexPattern(baseURL, url);
 diff --git a/packages/playwright-core/src/client/page.ts b/packages/playwright-core/src/client/page.ts
-index f4bb80f..ff6fea1 100644
+index 240b80c78..fc1a5bfd7 100644
 --- a/packages/playwright-core/src/client/page.ts
 +++ b/packages/playwright-core/src/client/page.ts
-@@ -109,6 +109,10 @@ export class Page extends ChannelOwner<channels.PageChannel> implements api.Page
+@@ -145,6 +145,10 @@ export class Page extends ChannelOwner<channels.PageChannel> implements api.Page
    private _closeReason: string | undefined;
    _closeWasCalled: boolean = false;
    private _harRouters: HarRouter[] = [];
@@ -352,19 +1060,19 @@ index f4bb80f..ff6fea1 100644
 +  // Playwriter: user-provided callback invoked before each mouse action.
 +  private _onMouseActionCallback: ((event: MouseActionEvent) => Promise<void>) | null = null;
  
-   private _locatorHandlers = new Map<number, { locator: Locator, handler: (locator: Locator) => any, times: number | undefined }>();
- 
-@@ -141,6 +145,8 @@ export class Page extends ChannelOwner<channels.PageChannel> implements api.Page
+   private _locatorHandlers = new Map<
+     number,
+@@ -182,6 +186,8 @@ export class Page extends ChannelOwner<channels.PageChannel> implements api.Page
      this._closed = initializer.isClosed;
      this._opener = Page.fromNullable(initializer.opener);
-     this._video = new Video(this, this._connection, initializer.video ? Artifact.from(initializer.video) : undefined);
+     this._video = new Video(this._connection, initializer.video ? Artifact.from(initializer.video) : undefined);
 +    this._targetId = initializer.targetId;
 +    this._sessionId = initializer.sessionId;
      this.screencast = new Screencast(this);
  
      this._channel.on('bindingCall', ({ binding }) => this._onBinding(BindingCall.from(binding)));
-@@ -161,6 +167,25 @@ export class Page extends ChannelOwner<channels.PageChannel> implements api.Page
-     this._channel.on('viewportSizeChanged', ({ viewportSize }) => this._viewportSize = viewportSize);
+@@ -206,6 +212,25 @@ export class Page extends ChannelOwner<channels.PageChannel> implements api.Page
+     this._channel.on('viewportSizeChanged', ({ viewportSize }) => (this._viewportSize = viewportSize));
      this._channel.on('webSocket', ({ webSocket }) => this.emit(Events.Page.WebSocket, WebSocket.from(webSocket)));
      this._channel.on('worker', ({ worker }) => this._onWorker(Worker.from(worker)));
 +    // Playwriter: handle mouse action requests from server. The server awaits our ack
@@ -372,7 +1080,7 @@ index f4bb80f..ff6fea1 100644
 +    // animation) time to complete.
 +    this._channel.on('mouseActionRequest', ({ id, type, x, y, button }) => {
 +      const done = () => {
-+        this._channel.mouseActionDone({ id }).catch(() => {});
++        this._channel.mouseActionDone({ id }, kNoTimeout).catch(() => {});
 +      };
 +      const callback = this._onMouseActionCallback;
 +      if (!callback) {
@@ -389,7 +1097,7 @@ index f4bb80f..ff6fea1 100644
  
      this.coverage = new Coverage(this._channel);
  
-@@ -265,6 +290,23 @@ export class Page extends ChannelOwner<channels.PageChannel> implements api.Page
+@@ -302,6 +327,23 @@ export class Page extends ChannelOwner<channels.PageChannel> implements api.Page
      return this._opener;
    }
  
@@ -403,7 +1111,7 @@ index f4bb80f..ff6fea1 100644
 +
 +  set onMouseAction(callback: ((event: MouseActionEvent) => Promise<void>) | null) {
 +    this._onMouseActionCallback = callback;
-+    this._channel.setOnMouseAction({ enabled: callback !== null }).catch(() => {});
++    this._channel.setOnMouseAction({ enabled: callback !== null }, kNoTimeout).catch(() => {});
 +  }
 +
 +  get onMouseAction(): ((event: MouseActionEvent) => Promise<void>) | null {
@@ -413,9 +1121,9 @@ index f4bb80f..ff6fea1 100644
    mainFrame(): Frame {
      return this._mainFrame;
    }
-@@ -945,3 +987,11 @@ function trimUrl(param: any): string | undefined {
-   if (isString(param))
-     return `"${trimStringWithEllipsis(param, 50)}"`;
+@@ -1162,3 +1204,11 @@ export async function addInitScriptWithExposedFunctions(
+     await initScriptDisposable.dispose();
+   });
  }
 +
 +// Playwriter: event payload for the onMouseAction callback.
@@ -425,189 +1133,314 @@ index f4bb80f..ff6fea1 100644
 +  y: number;
 +  button: 'left' | 'right' | 'middle' | 'none';
 +};
-diff --git a/packages/playwright-core/src/protocol/validator.ts b/packages/playwright-core/src/protocol/validator.ts
-index 4a9b428..0e45c39 100644
---- a/packages/playwright-core/src/protocol/validator.ts
-+++ b/packages/playwright-core/src/protocol/validator.ts
-@@ -214,6 +214,7 @@ scheme.AndroidDeviceLaunchBrowserParams = tObject({
-   serviceWorkers: tOptional(tEnum(['allow', 'block'])),
-   selectorEngines: tOptional(tArray(tType('SelectorEngine'))),
-   testIdAttributeName: tOptional(tString),
-+  focusControl: tOptional(tBoolean),
-   pkg: tOptional(tString),
-   args: tOptional(tArray(tString)),
-   proxy: tOptional(tObject({
-@@ -499,6 +500,7 @@ scheme.BrowserNewContextParams = tObject({
-   serviceWorkers: tOptional(tEnum(['allow', 'block'])),
-   selectorEngines: tOptional(tArray(tType('SelectorEngine'))),
-   testIdAttributeName: tOptional(tString),
-+  focusControl: tOptional(tBoolean),
-   proxy: tOptional(tObject({
-     server: tString,
-     bypass: tOptional(tString),
-@@ -576,6 +578,7 @@ scheme.BrowserNewContextForReuseParams = tObject({
-   serviceWorkers: tOptional(tEnum(['allow', 'block'])),
-   selectorEngines: tOptional(tArray(tType('SelectorEngine'))),
-   testIdAttributeName: tOptional(tString),
-+  focusControl: tOptional(tBoolean),
-   proxy: tOptional(tObject({
-     server: tString,
-     bypass: tOptional(tString),
-@@ -675,6 +678,7 @@ scheme.BrowserContextInitializer = tObject({
-     serviceWorkers: tOptional(tEnum(['allow', 'block'])),
-     selectorEngines: tOptional(tArray(tType('SelectorEngine'))),
-     testIdAttributeName: tOptional(tString),
-+    focusControl: tOptional(tBoolean),
-   }),
- });
- scheme.BrowserContextBindingCallEvent = tObject({
-@@ -885,6 +889,13 @@ scheme.BrowserContextNewCDPSessionParams = tObject({
- scheme.BrowserContextNewCDPSessionResult = tObject({
-   session: tChannel(['CDPSession']),
- });
-+scheme.BrowserContextGetExistingCDPSessionParams = tObject({
-+  page: tOptional(tChannel(['Page'])),
-+  frame: tOptional(tChannel(['Frame'])),
-+});
-+scheme.BrowserContextGetExistingCDPSessionResult = tObject({
-+  session: tChannel(['CDPSession']),
-+});
- scheme.BrowserContextCreateTempFilesParams = tObject({
-   rootDirName: tOptional(tString),
-   items: tArray(tObject({
-@@ -1075,6 +1086,7 @@ scheme.BrowserTypeLaunchPersistentContextParams = tObject({
-   serviceWorkers: tOptional(tEnum(['allow', 'block'])),
-   selectorEngines: tOptional(tArray(tType('SelectorEngine'))),
-   testIdAttributeName: tOptional(tString),
-+  focusControl: tOptional(tBoolean),
-   userDataDir: tString,
-   slowMo: tOptional(tFloat),
- });
-@@ -1221,6 +1233,7 @@ scheme.ElectronApplicationUpdateSubscriptionResult = tOptional(tObject({}));
- scheme.FrameInitializer = tObject({
-   url: tString,
-   name: tString,
-+  frameId: tString,
-   parentFrame: tOptional(tChannel(['Frame'])),
-   loadStates: tArray(tType('LifecycleEvent')),
- });
-@@ -1251,6 +1264,7 @@ scheme.FrameEvalOnSelectorAllParams = tObject({
-   expression: tString,
-   isFunction: tOptional(tBoolean),
-   arg: tType('SerializedArgument'),
-+  isolatedContext: tOptional(tBoolean),
- });
- scheme.FrameEvalOnSelectorAllResult = tObject({
-   value: tType('SerializedValue'),
-@@ -1370,6 +1384,7 @@ scheme.FrameEvaluateExpressionParams = tObject({
-   expression: tString,
-   isFunction: tOptional(tBoolean),
-   arg: tType('SerializedArgument'),
-+  isolatedContext: tOptional(tBoolean),
- });
- scheme.FrameEvaluateExpressionResult = tObject({
-   value: tType('SerializedValue'),
-@@ -1378,6 +1393,7 @@ scheme.FrameEvaluateExpressionHandleParams = tObject({
-   expression: tString,
-   isFunction: tOptional(tBoolean),
-   arg: tType('SerializedArgument'),
-+  isolatedContext: tOptional(tBoolean),
- });
- scheme.FrameEvaluateExpressionHandleResult = tObject({
-   handle: tChannel(['ElementHandle', 'JSHandle']),
-@@ -1677,6 +1693,7 @@ scheme.JSHandleEvaluateExpressionParams = tObject({
-   expression: tString,
-   isFunction: tOptional(tBoolean),
-   arg: tType('SerializedArgument'),
-+  isolatedContext: tOptional(tBoolean),
- });
- scheme.ElementHandleEvaluateExpressionParams = tType('JSHandleEvaluateExpressionParams');
- scheme.JSHandleEvaluateExpressionResult = tObject({
-@@ -1687,6 +1704,7 @@ scheme.JSHandleEvaluateExpressionHandleParams = tObject({
-   expression: tString,
-   isFunction: tOptional(tBoolean),
-   arg: tType('SerializedArgument'),
-+  isolatedContext: tOptional(tBoolean),
- });
- scheme.ElementHandleEvaluateExpressionHandleParams = tType('JSHandleEvaluateExpressionHandleParams');
- scheme.JSHandleEvaluateExpressionHandleResult = tObject({
-@@ -2116,6 +2134,7 @@ scheme.RouteContinueParams = tObject({
-   headers: tOptional(tArray(tType('NameValue'))),
-   postData: tOptional(tBinary),
-   isFallback: tBoolean,
-+  patchrightInitScript: tOptional(tBoolean),
- });
- scheme.RouteContinueResult = tOptional(tObject({}));
- scheme.RouteFulfillParams = tObject({
-@@ -2259,6 +2278,8 @@ scheme.PageInitializer = tObject({
-   isClosed: tBoolean,
-   opener: tOptional(tChannel(['Page'])),
-   video: tOptional(tChannel(['Artifact'])),
-+  targetId: tOptional(tString),
-+  sessionId: tOptional(tString),
- });
- scheme.PageBindingCallEvent = tObject({
-   binding: tChannel(['BindingCall']),
-@@ -2304,6 +2325,13 @@ scheme.PageWebSocketRouteEvent = tObject({
- scheme.PageWebSocketEvent = tObject({
-   webSocket: tChannel(['WebSocket']),
- });
-+scheme.PageMouseActionRequestEvent = tObject({
-+  id: tInt,
-+  type: tEnum(['move', 'down', 'up', 'wheel']),
-+  x: tFloat,
-+  y: tFloat,
-+  button: tEnum(['left', 'right', 'middle', 'none']),
-+});
- scheme.PageWorkerEvent = tObject({
-   worker: tChannel(['Worker']),
- });
-@@ -2695,6 +2723,14 @@ scheme.PageWebStorageClearParams = tObject({
-   kind: tEnum(['local', 'session']),
- });
- scheme.PageWebStorageClearResult = tOptional(tObject({}));
-+scheme.PageSetOnMouseActionParams = tObject({
-+  enabled: tBoolean,
-+});
-+scheme.PageSetOnMouseActionResult = tOptional(tObject({}));
-+scheme.PageMouseActionDoneParams = tObject({
-+  id: tInt,
-+});
-+scheme.PageMouseActionDoneResult = tOptional(tObject({}));
- scheme.RootInitializer = tOptional(tObject({}));
- scheme.RootInitializeParams = tObject({
-   sdkLanguage: tType('SDKLanguage'),
-@@ -3143,6 +3179,7 @@ scheme.WorkerEvaluateExpressionParams = tObject({
-   expression: tString,
-   isFunction: tOptional(tBoolean),
-   arg: tType('SerializedArgument'),
-+  isolatedContext: tOptional(tBoolean),
- });
- scheme.WorkerEvaluateExpressionResult = tObject({
-   value: tType('SerializedValue'),
-@@ -3151,6 +3188,7 @@ scheme.WorkerEvaluateExpressionHandleParams = tObject({
-   expression: tString,
-   isFunction: tOptional(tBoolean),
-   arg: tType('SerializedArgument'),
-+  isolatedContext: tOptional(tBoolean),
- });
- scheme.WorkerEvaluateExpressionHandleResult = tObject({
-   handle: tChannel(['ElementHandle', 'JSHandle']),
+diff --git a/packages/playwright-core/src/client/waiter.ts b/packages/playwright-core/src/client/waiter.ts
+index d5a5706de..f1e2ffdcd 100644
+--- a/packages/playwright-core/src/client/waiter.ts
++++ b/packages/playwright-core/src/client/waiter.ts
+@@ -44,6 +44,10 @@ export class Waiter {
+     this._dispose = [
+       () => this._sendWaitInfo({ waitId: this._waitId, phase: 'after', error: this._error }, { internal: true }),
+     ];
++    // Playwriter: event waits inside browserType.runWithAbortSignal() reject when it aborts.
++    const zoneSignal = currentZone().data<AbortSignal>('abortSignal');
++    if (zoneSignal)
++      this.rejectOnTimeout({ timeout: 0, signal: zoneSignal }, '');
+   }
+ 
+   static createForEvent(channelOwner: ChannelOwner, event: string) {
+diff --git a/packages/playwright-core/src/server/channels.d.ts b/packages/playwright-core/src/server/channels.d.ts
+index 8e61916cd..eafbdc616 100644
+--- a/packages/playwright-core/src/server/channels.d.ts
++++ b/packages/playwright-core/src/server/channels.d.ts
+@@ -438,6 +438,7 @@ export type AndroidDeviceLaunchBrowserParams = {
+   serviceWorkers?: 'allow' | 'block',
+   selectorEngines?: SelectorEngine[],
+   testIdAttributeName?: string,
++  focusControl?: boolean,
+   pkg?: string,
+   args?: string[],
+   proxy?: {
+@@ -511,6 +512,7 @@ export type AndroidDeviceLaunchBrowserOptions = {
+   serviceWorkers?: 'allow' | 'block',
+   selectorEngines?: SelectorEngine[],
+   testIdAttributeName?: string,
++  focusControl?: boolean,
+   pkg?: string,
+   args?: string[],
+   proxy?: {
+@@ -941,6 +943,7 @@ export type BrowserNewContextParams = {
+   serviceWorkers?: 'allow' | 'block',
+   selectorEngines?: SelectorEngine[],
+   testIdAttributeName?: string,
++  focusControl?: boolean,
+   proxy?: {
+     server: string,
+     bypass?: string,
+@@ -1017,6 +1020,7 @@ export type BrowserNewContextOptions = {
+   serviceWorkers?: 'allow' | 'block',
+   selectorEngines?: SelectorEngine[],
+   testIdAttributeName?: string,
++  focusControl?: boolean,
+   proxy?: {
+     server: string,
+     bypass?: string,
+@@ -1096,6 +1100,7 @@ export type BrowserNewContextForReuseParams = {
+   serviceWorkers?: 'allow' | 'block',
+   selectorEngines?: SelectorEngine[],
+   testIdAttributeName?: string,
++  focusControl?: boolean,
+   proxy?: {
+     server: string,
+     bypass?: string,
+@@ -1172,6 +1177,7 @@ export type BrowserNewContextForReuseOptions = {
+   serviceWorkers?: 'allow' | 'block',
+   selectorEngines?: SelectorEngine[],
+   testIdAttributeName?: string,
++  focusControl?: boolean,
+   proxy?: {
+     server: string,
+     bypass?: string,
+@@ -1290,6 +1296,7 @@ export type BrowserContextInitializer = {
+     serviceWorkers?: 'allow' | 'block',
+     selectorEngines?: SelectorEngine[],
+     testIdAttributeName?: string,
++    focusControl?: boolean,
+   },
+ };
+ export interface BrowserContextEventTarget {
+@@ -1336,6 +1343,7 @@ export interface BrowserContextChannel extends BrowserContextEventTarget, Channe
+   stopRecording(params: BrowserContextStopRecordingParams, progress: Progress): Promise<BrowserContextStopRecordingResult>;
+   exposeConsoleApi(params: BrowserContextExposeConsoleApiParams, progress: Progress): Promise<BrowserContextExposeConsoleApiResult>;
+   newCDPSession(params: BrowserContextNewCDPSessionParams, progress: Progress): Promise<BrowserContextNewCDPSessionResult>;
++  getExistingCDPSession(params: BrowserContextGetExistingCDPSessionParams, progress: Progress): Promise<BrowserContextGetExistingCDPSessionResult>;
+   createTempFiles(params: BrowserContextCreateTempFilesParams, progress: Progress): Promise<BrowserContextCreateTempFilesResult>;
+   updateSubscription(params: BrowserContextUpdateSubscriptionParams, progress: Progress): Promise<BrowserContextUpdateSubscriptionResult>;
+   clockFastForward(params: BrowserContextClockFastForwardParams, progress: Progress): Promise<BrowserContextClockFastForwardResult>;
+@@ -1659,6 +1667,17 @@ export type BrowserContextNewCDPSessionOptions = {
+ export type BrowserContextNewCDPSessionResult = {
+   session: CDPSessionChannel,
+ };
++export type BrowserContextGetExistingCDPSessionParams = {
++  page?: PageChannel,
++  frame?: FrameChannel,
++};
++export type BrowserContextGetExistingCDPSessionOptions = {
++  page?: PageChannel,
++  frame?: FrameChannel,
++};
++export type BrowserContextGetExistingCDPSessionResult = {
++  session: CDPSessionChannel,
++};
+ export type BrowserContextCreateTempFilesParams = {
+   rootDirName?: string,
+   items: {
+@@ -1949,6 +1968,7 @@ export type BrowserTypeLaunchPersistentContextParams = {
+   serviceWorkers?: 'allow' | 'block',
+   selectorEngines?: SelectorEngine[],
+   testIdAttributeName?: string,
++  focusControl?: boolean,
+   userDataDir: string,
+   slowMo?: number,
+ };
+@@ -2038,6 +2058,7 @@ export type BrowserTypeLaunchPersistentContextOptions = {
+   serviceWorkers?: 'allow' | 'block',
+   selectorEngines?: SelectorEngine[],
+   testIdAttributeName?: string,
++  focusControl?: boolean,
+   slowMo?: number,
+ };
+ export type BrowserTypeLaunchPersistentContextResult = {
+@@ -2277,6 +2298,7 @@ export interface ElectronApplicationEvents {
+ export type FrameInitializer = {
+   url: string,
+   name: string,
++  frameId: string,
+   parentFrame?: FrameChannel,
+   loadStates: LifecycleEvent[],
+ };
+@@ -2370,9 +2392,11 @@ export type FrameEvalOnSelectorAllParams = {
+   expression: string,
+   isFunction?: boolean,
+   arg: SerializedArgument,
++  isolatedContext?: boolean,
+ };
+ export type FrameEvalOnSelectorAllOptions = {
+   isFunction?: boolean,
++  isolatedContext?: boolean,
+ };
+ export type FrameEvalOnSelectorAllResult = {
+   value: SerializedValue,
+@@ -2583,9 +2607,11 @@ export type FrameEvaluateExpressionParams = {
+   expression: string,
+   isFunction?: boolean,
+   arg: SerializedArgument,
++  isolatedContext?: boolean,
+ };
+ export type FrameEvaluateExpressionOptions = {
+   isFunction?: boolean,
++  isolatedContext?: boolean,
+ };
+ export type FrameEvaluateExpressionResult = {
+   value: SerializedValue,
+@@ -2594,9 +2620,11 @@ export type FrameEvaluateExpressionHandleParams = {
+   expression: string,
+   isFunction?: boolean,
+   arg: SerializedArgument,
++  isolatedContext?: boolean,
+ };
+ export type FrameEvaluateExpressionHandleOptions = {
+   isFunction?: boolean,
++  isolatedContext?: boolean,
+ };
+ export type FrameEvaluateExpressionHandleResult = {
+   handle: JSHandleChannel,
+@@ -3066,9 +3094,11 @@ export type JSHandleEvaluateExpressionParams = {
+   expression: string,
+   isFunction?: boolean,
+   arg: SerializedArgument,
++  isolatedContext?: boolean,
+ };
+ export type JSHandleEvaluateExpressionOptions = {
+   isFunction?: boolean,
++  isolatedContext?: boolean,
+ };
+ export type JSHandleEvaluateExpressionResult = {
+   value: SerializedValue,
+@@ -3077,9 +3107,11 @@ export type JSHandleEvaluateExpressionHandleParams = {
+   expression: string,
+   isFunction?: boolean,
+   arg: SerializedArgument,
++  isolatedContext?: boolean,
+ };
+ export type JSHandleEvaluateExpressionHandleOptions = {
+   isFunction?: boolean,
++  isolatedContext?: boolean,
+ };
+ export type JSHandleEvaluateExpressionHandleResult = {
+   handle: JSHandleChannel,
+@@ -3752,12 +3784,14 @@ export type RouteContinueParams = {
+   headers?: NameValue[],
+   postData?: Binary,
+   isFallback: boolean,
++  patchrightInitScript?: boolean,
+ };
+ export type RouteContinueOptions = {
+   url?: string,
+   method?: string,
+   headers?: NameValue[],
+   postData?: Binary,
++  patchrightInitScript?: boolean,
+ };
+ export type RouteContinueResult = void;
+ export type RouteFulfillParams = {
+@@ -3968,6 +4002,8 @@ export type PageInitializer = {
+   isClosed: boolean,
+   opener?: PageChannel,
+   video?: ArtifactChannel,
++  targetId?: string,
++  sessionId?: string,
+ };
+ export interface PageEventTarget {
+   _dispatchEvent(event: 'bindingCall', params?: PageBindingCallEvent): void;
+@@ -3983,6 +4019,7 @@ export interface PageEventTarget {
+   _dispatchEvent(event: 'screencastFrame', params?: PageScreencastFrameEvent): void;
+   _dispatchEvent(event: 'webSocketRoute', params?: PageWebSocketRouteEvent): void;
+   _dispatchEvent(event: 'webSocket', params?: PageWebSocketEvent): void;
++  _dispatchEvent(event: 'mouseActionRequest', params?: PageMouseActionRequestEvent): void;
+   _dispatchEvent(event: 'worker', params?: PageWorkerEvent): void;
+ }
+ export interface PageChannel extends PageEventTarget, Channel {
+@@ -4046,6 +4083,8 @@ export interface PageChannel extends PageEventTarget, Channel {
+   webStorageSetItem(params: PageWebStorageSetItemParams, progress: Progress): Promise<PageWebStorageSetItemResult>;
+   webStorageRemoveItem(params: PageWebStorageRemoveItemParams, progress: Progress): Promise<PageWebStorageRemoveItemResult>;
+   webStorageClear(params: PageWebStorageClearParams, progress: Progress): Promise<PageWebStorageClearResult>;
++  setOnMouseAction(params: PageSetOnMouseActionParams, progress: Progress): Promise<PageSetOnMouseActionResult>;
++  mouseActionDone(params: PageMouseActionDoneParams, progress: Progress): Promise<PageMouseActionDoneResult>;
+ }
+ export type PageBindingCallEvent = {
+   binding: BindingCallChannel,
+@@ -4092,6 +4131,13 @@ export type PageWebSocketRouteEvent = {
+ export type PageWebSocketEvent = {
+   webSocket: WebSocketChannel,
+ };
++export type PageMouseActionRequestEvent = {
++  id: number,
++  type: 'move' | 'down' | 'up' | 'wheel',
++  x: number,
++  y: number,
++  button: 'left' | 'right' | 'middle' | 'none',
++};
+ export type PageWorkerEvent = {
+   worker: WorkerChannel,
+ };
+@@ -4718,6 +4764,20 @@ export type PageWebStorageClearOptions = {
+ 
+ };
+ export type PageWebStorageClearResult = void;
++export type PageSetOnMouseActionParams = {
++  enabled: boolean,
++};
++export type PageSetOnMouseActionOptions = {
++
++};
++export type PageSetOnMouseActionResult = void;
++export type PageMouseActionDoneParams = {
++  id: number,
++};
++export type PageMouseActionDoneOptions = {
++
++};
++export type PageMouseActionDoneResult = void;
+ 
+ export interface PageEvents {
+   'bindingCall': PageBindingCallEvent;
+@@ -4733,6 +4793,7 @@ export interface PageEvents {
+   'screencastFrame': PageScreencastFrameEvent;
+   'webSocketRoute': PageWebSocketRouteEvent;
+   'webSocket': PageWebSocketEvent;
++  'mouseActionRequest': PageMouseActionRequestEvent;
+   'worker': PageWorkerEvent;
+ }
+ 
+@@ -5337,9 +5398,11 @@ export type WorkerEvaluateExpressionParams = {
+   expression: string,
+   isFunction?: boolean,
+   arg: SerializedArgument,
++  isolatedContext?: boolean,
+ };
+ export type WorkerEvaluateExpressionOptions = {
+   isFunction?: boolean,
++  isolatedContext?: boolean,
+ };
+ export type WorkerEvaluateExpressionResult = {
+   value: SerializedValue,
+@@ -5348,9 +5411,11 @@ export type WorkerEvaluateExpressionHandleParams = {
+   expression: string,
+   isFunction?: boolean,
+   arg: SerializedArgument,
++  isolatedContext?: boolean,
+ };
+ export type WorkerEvaluateExpressionHandleOptions = {
+   isFunction?: boolean,
++  isolatedContext?: boolean,
+ };
+ export type WorkerEvaluateExpressionHandleResult = {
+   handle: JSHandleChannel,
 diff --git a/packages/playwright-core/src/server/chromium/crBrowser.ts b/packages/playwright-core/src/server/chromium/crBrowser.ts
-index 9c7a238..c6fd8ac 100644
+index ad5b02c60..6c1cda972 100644
 --- a/packages/playwright-core/src/server/chromium/crBrowser.ts
 +++ b/packages/playwright-core/src/server/chromium/crBrowser.ts
-@@ -33,7 +33,8 @@ import { CRServiceWorker } from './crServiceWorker';
- import type { InitScript } from '../page';
+@@ -34,7 +34,8 @@ import type { InitScript } from '../page';
  import type { ConnectionTransport } from '../transport';
  import type * as types from '../types';
+ import type { HttpCredentials } from '@protocol/structs';
 -import type { CDPSession, CRSession } from './crConnection';
 +import { CDPSession } from './crConnection';
 +import type { CRSession } from './crConnection';
  import type { CRDevTools } from './crDevTools';
  import type { Protocol } from './protocol';
  import type { BrowserOptions } from '../browser';
-@@ -617,6 +618,34 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
+@@ -635,6 +636,34 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
      return rootSession.attachToTarget(targetId);
    }
  
@@ -640,10 +1473,10 @@ index 9c7a238..c6fd8ac 100644
 +  }
 +
    async doExposeBinding(binding: PageBinding) {
- 
-     		for (const page of this.pages())
+     for (const page of this.pages()) await (page.delegate as CRPage).exposeBinding(binding);
+   }
 diff --git a/packages/playwright-core/src/server/chromium/crConnection.ts b/packages/playwright-core/src/server/chromium/crConnection.ts
-index 54a776c..be25d3f 100644
+index bdf9ab80d..a06a27fe4 100644
 --- a/packages/playwright-core/src/server/chromium/crConnection.ts
 +++ b/packages/playwright-core/src/server/chromium/crConnection.ts
 @@ -107,11 +107,11 @@ export class CRConnection extends SdkObject {
@@ -661,7 +1494,7 @@ index 54a776c..be25d3f 100644
    private _crashed: boolean = false;
    private _closed = false;
  
-@@ -150,6 +150,10 @@ export class CRSession extends SdkObject<Protocol.EventMap & ConnectionEventMap>
+@@ -158,6 +158,10 @@ export class CRSession extends SdkObject<Protocol.EventMap & ConnectionEventMap>
      return this.send(method, params).catch((error: ProtocolError) => debugLogger.log('error', error));
    }
  
@@ -672,7 +1505,7 @@ index 54a776c..be25d3f 100644
    _onMessage(object: ProtocolResponse) {
      if (object.id && this._callbacks.has(object.id)) {
        const callback = this._callbacks.get(object.id)!;
-@@ -203,8 +207,11 @@ export class CDPSession extends SdkObject {
+@@ -217,8 +221,11 @@ export class CDPSession extends SdkObject {
      Closed: 'close',
    };
  
@@ -686,7 +1519,7 @@ index 54a776c..be25d3f 100644
  
    constructor(parentSession: CRSession, sessionId: string) {
      super(parentSession, 'cdp-session');
-@@ -215,11 +222,29 @@ export class CDPSession extends SdkObject {
+@@ -229,11 +236,29 @@ export class CDPSession extends SdkObject {
      })];
    }
  
@@ -716,7 +1549,7 @@ index 54a776c..be25d3f 100644
      return await progress.race(this._session.detach());
    }
  
-@@ -234,7 +259,54 @@ export class CDPSession extends SdkObject {
+@@ -248,7 +273,54 @@ export class CDPSession extends SdkObject {
  
    private _onClose() {
      eventsHelper.removeEventListeners(this._listeners);
@@ -773,10 +1606,10 @@ index 54a776c..be25d3f 100644
 +  private static _counter = 0;
 +}
 diff --git a/packages/playwright-core/src/server/dialog.ts b/packages/playwright-core/src/server/dialog.ts
-index dba5b7b..8b5d074 100644
+index 134658119..44edd4785 100644
 --- a/packages/playwright-core/src/server/dialog.ts
 +++ b/packages/playwright-core/src/server/dialog.ts
-@@ -26,6 +26,12 @@ type OnHandle = (accept: boolean, promptText?: string) => Promise<void>;
+@@ -27,6 +27,12 @@ type OnHandle = (accept: boolean, promptText?: string) => Promise<void>;
  
  export type DialogType = 'alert' | 'beforeunload' | 'confirm' | 'prompt';
  
@@ -789,7 +1622,7 @@ index dba5b7b..8b5d074 100644
  export class Dialog extends SdkObject {
    private _page: Page;
    private _type: DialogType;
-@@ -82,10 +88,19 @@ export class Dialog extends SdkObject {
+@@ -93,10 +99,19 @@ export class Dialog extends SdkObject {
    }
  
    async _close() {
@@ -814,41 +1647,41 @@ index dba5b7b..8b5d074 100644
  }
  
 diff --git a/packages/playwright-core/src/server/dispatchers/browserContextDispatcher.ts b/packages/playwright-core/src/server/dispatchers/browserContextDispatcher.ts
-index ff822fa..d921e92 100644
+index aaac53316..14d91b900 100644
 --- a/packages/playwright-core/src/server/dispatchers/browserContextDispatcher.ts
 +++ b/packages/playwright-core/src/server/dispatchers/browserContextDispatcher.ts
-@@ -374,6 +374,14 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
-     return { session: new CDPSessionDispatcher(this, await progress.race(crBrowserContext.newCDPSession((params.page ? params.page as PageDispatcher : params.frame as FrameDispatcher)._object))) };
+@@ -450,6 +450,14 @@ export class BrowserContextDispatcher
+     };
    }
  
 +  async getExistingCDPSession(params: channels.BrowserContextGetExistingCDPSessionParams, progress: Progress): Promise<channels.BrowserContextGetExistingCDPSessionResult> {
-+    if (!this._object._browser.options.isChromium)
++    if (this._object._browser.options.browserType !== 'chromium')
 +      throw new Error(`CDP session is only available in Chromium`);
 +    const crBrowserContext = this._object as CRBrowserContext;
 +    const target = (params.page ? params.page as PageDispatcher : params.frame as FrameDispatcher)._object;
 +    return { session: new CDPSessionDispatcher(this, crBrowserContext.getExistingCDPSession(target)) };
 +  }
 +
-   async clockFastForward(params: channels.BrowserContextClockFastForwardParams, progress: Progress): Promise<channels.BrowserContextClockFastForwardResult> {
-     await progress.race(this._context.clock.fastForward(params.ticksString ?? params.ticksNumber ?? 0));
-   }
+   async clockFastForward(
+     params: channels.BrowserContextClockFastForwardParams,
+     progress: Progress,
 diff --git a/packages/playwright-core/src/server/dispatchers/frameDispatcher.ts b/packages/playwright-core/src/server/dispatchers/frameDispatcher.ts
-index f414509..8e68c07 100644
+index cb86049d1..67b560d3d 100644
 --- a/packages/playwright-core/src/server/dispatchers/frameDispatcher.ts
 +++ b/packages/playwright-core/src/server/dispatchers/frameDispatcher.ts
-@@ -54,6 +54,7 @@ export class FrameDispatcher extends Dispatcher<Frame, channels.FrameChannel, Br
-       name: frame.name(),
-       parentFrame: FrameDispatcher.fromNullable(scope, frame.parentFrame()),
-       loadStates: Array.from(frame._firedLifecycleEvents),
-+      frameId: frame.frameId(),
-     }, gcBucket);
-     this._browserContextDispatcher = scope;
-     this._frame = frame;
+@@ -61,6 +61,7 @@ export class FrameDispatcher
+         name: frame.name(),
+         parentFrame: FrameDispatcher.fromNullable(scope, frame.parentFrame()),
+         loadStates: Array.from(frame._firedLifecycleEvents),
++        frameId: frame.frameId(),
+       },
+       gcBucket,
+     );
 diff --git a/packages/playwright-core/src/server/dispatchers/pageDispatcher.ts b/packages/playwright-core/src/server/dispatchers/pageDispatcher.ts
-index 27e9c7d..d1c00e2 100644
+index 906926481..f0dfc1e92 100644
 --- a/packages/playwright-core/src/server/dispatchers/pageDispatcher.ts
 +++ b/packages/playwright-core/src/server/dispatchers/pageDispatcher.ts
-@@ -64,6 +64,10 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
+@@ -68,6 +68,10 @@ export class PageDispatcher
    private _locatorHandlers = new Set<number>();
    private _jsCoverageActive = false;
    private _cssCoverageActive = false;
@@ -857,20 +1690,18 @@ index 27e9c7d..d1c00e2 100644
 +  private _mouseActionResolvers = new Map<number, () => void>();
 +  private _mouseActionId = 0;
    private _screencastClient: ScreencastClient | undefined;
-   private _videoRecorder: VideoRecorder | undefined;
- 
-@@ -90,7 +94,9 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
-       viewportSize: page.emulatedSize()?.viewport,
+   private _screencastFrameId = 0;
+   private _screencastFrameAcks = new Map<number, ManualPromise<void>>();
+@@ -99,6 +103,8 @@ export class PageDispatcher
        isClosed: page.isClosed(),
        opener: PageDispatcher.fromNullable(parentScope, page.opener()),
--      video: page.video ? createVideoDispatcher(parentScope, page.video) : undefined
-+      video: page.video ? createVideoDispatcher(parentScope, page.video) : undefined,
+       video: page.video ? createVideoDispatcher(parentScope, page.video) : undefined,
 +      targetId: page.targetId(),
 +      sessionId: page.sessionId(),
      });
  
      this.adopt(mainFrame);
-@@ -106,6 +112,7 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
+@@ -118,6 +124,7 @@ export class PageDispatcher
      };
  
      this.addObjectListener(Page.Events.Close, () => {
@@ -878,7 +1709,7 @@ index 27e9c7d..d1c00e2 100644
        this._dispatchEvent('close');
        this._dispose();
      });
-@@ -327,6 +334,35 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
+@@ -394,6 +401,35 @@ export class PageDispatcher
      await this._page.mouse.apiWheel(progress, params.deltaX, params.deltaY);
    }
  
@@ -914,7 +1745,7 @@ index 27e9c7d..d1c00e2 100644
    async touchscreenTap(params: channels.PageTouchscreenTapParams, progress: Progress): Promise<void> {
      await this._page.touchscreen.apiTap(progress, params.x, params.y);
    }
-@@ -459,7 +495,19 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
+@@ -586,7 +622,19 @@ export class PageDispatcher
      this._dispatchEvent('frameDetached', { frame: FrameDispatcher.from(this.parentScope(), frame) });
    }
  
@@ -932,50 +1763,42 @@ index 27e9c7d..d1c00e2 100644
 +    this._clearMouseActionState();
 +
      // Avoid protocol calls for the closed page.
-     if (this._page.isClosedOrClosingOrCrashed())
-       return;
+     if (this._page.isClosedOrClosingOrCrashed()) return;
+ 
 diff --git a/packages/playwright-core/src/server/dom.ts b/packages/playwright-core/src/server/dom.ts
-index 3624a05..418691e 100644
+index 2f1e43834..ae15bf102 100644
 --- a/packages/playwright-core/src/server/dom.ts
 +++ b/packages/playwright-core/src/server/dom.ts
-@@ -340,38 +340,49 @@ export class ElementHandle<T extends Node = Node> extends js.JSHandle<T> {
-         if (options.force || noAutoWaiting)
+@@ -349,30 +349,41 @@ export class ElementHandle<T extends Node = Node> extends js.JSHandle<T> {
+         if (options.force)
            throw new NonRecoverableDOMError('Element is not visible');
          progress.log('  element is not visible');
 +        progress.metadata.lastActionError = 'Element is not visible — it may be hidden by CSS, inside a collapsed <details>, inactive tab, or closed accordion. Try: interact with the page to reveal it first, or use { force: true } to skip visibility checks';
          continue;
        }
        if (result === 'error:notinviewport') {
-         if (options.force || noAutoWaiting)
+         if (options.force)
            throw new NonRecoverableDOMError('Element is outside of the viewport');
          progress.log('  element is outside of the viewport');
 +        progress.metadata.lastActionError = 'Element is outside of the viewport';
          continue;
        }
        if (result === 'error:optionsnotfound') {
-         if (noAutoWaiting)
-           throw new NonRecoverableDOMError('Did not find some options');
          progress.log('  did not find some options');
 +        progress.metadata.lastActionError = 'Did not find some options';
          continue;
        }
        if (result === 'error:optionnotenabled') {
-         if (noAutoWaiting)
-           throw new NonRecoverableDOMError('Option being selected is not enabled');
          progress.log('  option being selected is not enabled');
 +        progress.metadata.lastActionError = 'Option being selected is not enabled';
          continue;
        }
        if (typeof result === 'object' && 'hitTargetDescription' in result) {
-         if (noAutoWaiting)
-           throw new NonRecoverableDOMError(`${result.hitTargetDescription} intercepts pointer events`);
          progress.log(`  ${result.hitTargetDescription} intercepts pointer events`);
 +        progress.metadata.lastActionError = `${result.hitTargetDescription} intercepts pointer events`;
          continue;
        }
        if (typeof result === 'object' && 'missingState' in result) {
-         if (noAutoWaiting)
-           throw new NonRecoverableDOMError(`Element is not ${result.missingState}`);
          progress.log(`  element is not ${result.missingState}`);
 +        const visibilityTip = result.missingState === 'visible'
 +          ? ' — it may be hidden by CSS, inside a collapsed <details>, inactive tab, or closed accordion. Try: interact with the page to reveal it first, or use { force: true } to skip visibility checks'
@@ -989,10 +1812,10 @@ index 3624a05..418691e 100644
      }
    }
 diff --git a/packages/playwright-core/src/server/frames.ts b/packages/playwright-core/src/server/frames.ts
-index 6794439..34b21cf 100644
+index a172e4ed5..bd063afd8 100644
 --- a/packages/playwright-core/src/server/frames.ts
 +++ b/packages/playwright-core/src/server/frames.ts
-@@ -1204,6 +1204,10 @@ export class Frame extends SdkObject<FrameEventMap> {
+@@ -1323,6 +1323,10 @@ export class Frame extends SdkObject<FrameEventMap> {
      return this._url;
    }
  
@@ -1001,10 +1824,29 @@ index 6794439..34b21cf 100644
 +  }
 +
    origin(): string | undefined {
-     if (!this._url.startsWith('http'))
-       return;
+     if (!this._url.startsWith('http')) return;
+     return network.parseURL(this._url)?.origin;
+@@ -2765,7 +2769,17 @@ export class Frame extends SdkObject<FrameEventMap> {
+   }
+ 
+   async extendInjectedScript(source: string, arg?: any) {
+-    const context = await this._context('main');
++    // Playwriter: bound the wait for the main world, it can never appear (OOPIF, empty target).
++    // Callers already catch; a later navigation retries the install.
++    const context = this.existingContext('main') ?? await Promise.race([
++      this._context('main'),
++      new Promise<null>(resolve => {
++        const timer = setTimeout(() => resolve(null), 1000);
++        timer.unref?.();
++      }),
++    ]);
++    if (!context)
++      throw new Error('Frame does not yet have a main execution context');
+     const injectedScriptHandle = await context.injectedScript();
+     await injectedScriptHandle.evaluate(
+       (injectedScript, { source, arg }) => {
 diff --git a/packages/playwright-core/src/server/input.ts b/packages/playwright-core/src/server/input.ts
-index 74bde69..6272603 100644
+index 2a30b05e4..1f0f686ff 100644
 --- a/packages/playwright-core/src/server/input.ts
 +++ b/packages/playwright-core/src/server/input.ts
 @@ -224,6 +224,9 @@ export class Mouse {
@@ -1052,18 +1894,31 @@ index 74bde69..6272603 100644
 @@ -290,6 +304,7 @@ export class Mouse {
  
    async apiWheel(progress: Progress, deltaX: number, deltaY: number) {
-     await progress.race(this._page.instrumentation.onBeforeInputAction(this._page, progress.metadata));
+     await this._page.instrumentation.onBeforeInputAction(progress, this._page);
 +    await this._page._onMouseAction?.({ type: 'wheel', x: this._x, y: this._y, button: this._lastButton });
      await this._raw.wheel(progress, this._x, this._y, this._buttons, this._keyboard._modifiers(), deltaX, deltaY);
    }
  }
+diff --git a/packages/playwright-core/src/server/instrumentation.ts b/packages/playwright-core/src/server/instrumentation.ts
+index a9aa05b3f..b2c94db5c 100644
+--- a/packages/playwright-core/src/server/instrumentation.ts
++++ b/packages/playwright-core/src/server/instrumentation.ts
+@@ -101,6 +101,8 @@ export type CallMetadata = {
+   error?: SerializedError;
+   result?: any;
+   objectId?: string;
++  // Playwriter: last actionability failure, appended to the TimeoutError message.
++  lastActionError?: string;
+ };
+ 
+ export interface Instrumentation {
 diff --git a/packages/playwright-core/src/server/page.ts b/packages/playwright-core/src/server/page.ts
-index 23823dc..d938862 100644
+index 3d1d62714..480aa4ead 100644
 --- a/packages/playwright-core/src/server/page.ts
 +++ b/packages/playwright-core/src/server/page.ts
-@@ -112,6 +112,14 @@ export interface PageDelegate {
+@@ -127,6 +127,14 @@ export interface PageDelegate {
  
- type EmulatedSize = { screen: types.Size, viewport: types.Size };
+ type EmulatedSize = { screen: types.Size; viewport: types.Size };
  
 +// Playwriter: event payload for the onMouseAction callback.
 +export type MouseActionEvent = {
@@ -1076,17 +1931,17 @@ index 23823dc..d938862 100644
  type EmulatedMedia = {
    media: types.MediaType;
    colorScheme: types.ColorScheme;
-@@ -204,6 +212,9 @@ export class Page extends SdkObject<PageEventMap> {
-   readonly overlay: Overlay;
+@@ -223,6 +231,9 @@ export class Page extends SdkObject<PageEventMap> {
    readonly screencast: Screencast;
    _closeReason: string | undefined;
+   private _customCloseHandler?: (runBeforeUnload: boolean) => Promise<void>;
 +  // Playwriter: async callback invoked before each mouse action (move/down/up/wheel).
 +  // Set from the client via setOnMouseAction. Server Mouse awaits this before raw dispatch.
 +  _onMouseAction: ((event: MouseActionEvent) => Promise<void>) | null = null;
  
    constructor(delegate: PageDelegate, browserContext: BrowserContext) {
      super(browserContext, 'page');
-@@ -338,6 +349,14 @@ export class Page extends SdkObject<PageEventMap> {
+@@ -356,6 +367,14 @@ export class Page extends SdkObject<PageEventMap> {
      return this._opener;
    }
  
@@ -1101,23 +1956,38 @@ index 23823dc..d938862 100644
    mainFrame(): frames.Frame {
      return this.frameManager.mainFrame();
    }
-@@ -623,7 +642,10 @@ export class Page extends SdkObject<PageEventMap> {
+@@ -664,10 +683,13 @@ export class Page extends SdkObject<PageEventMap> {
      const contextOptions = this.browserContext._options;
      return {
        media: this._emulatedMedia.media || 'no-override',
--      colorScheme: this._emulatedMedia.colorScheme !== undefined ? this._emulatedMedia.colorScheme : contextOptions.colorScheme ?? 'light',
 +      // Default to 'no-override' so connectOverCDP respects the user's system color scheme
 +      // instead of forcing light mode on every page. Upstream playwright defaults to 'light'
 +      // because it launches fresh isolated browsers, but our fork always connects to running browsers.
-+      colorScheme: this._emulatedMedia.colorScheme !== undefined ? this._emulatedMedia.colorScheme : contextOptions.colorScheme ?? 'no-override',
-       reducedMotion: this._emulatedMedia.reducedMotion !== undefined ? this._emulatedMedia.reducedMotion : contextOptions.reducedMotion ?? 'no-preference',
-       forcedColors: this._emulatedMedia.forcedColors !== undefined ? this._emulatedMedia.forcedColors : contextOptions.forcedColors ?? 'none',
-       contrast: this._emulatedMedia.contrast !== undefined ? this._emulatedMedia.contrast : contextOptions.contrast ?? 'no-preference',
+       colorScheme:
+         this._emulatedMedia.colorScheme !== undefined
+           ? this._emulatedMedia.colorScheme
+-          : (contextOptions.colorScheme ?? 'light'),
++          : (contextOptions.colorScheme ?? 'no-override'),
+       reducedMotion:
+         this._emulatedMedia.reducedMotion !== undefined
+           ? this._emulatedMedia.reducedMotion
+@@ -1270,7 +1292,10 @@ export class PageBinding extends DisposableObject {
+     try {
+       assert(context.world);
+       const binding = page.getBinding(name);
+-      if (!binding) throw new Error(`Function "${name}" is not exposed`);
++      // Playwriter: every CDP client on the tab gets Runtime.bindingCalled for the shared
++      // binding. Only the client that exposed the function answers, otherwise the others
++      // reject the page call with "not exposed" before the owner resolves it.
++      if (!binding) return;
+ 
+       if (!Array.isArray(serializedArgs))
+         throw new Error(
 diff --git a/packages/playwright-core/src/server/progress.ts b/packages/playwright-core/src/server/progress.ts
-index c55bcc0..5e2f680 100644
+index 43b0137e7..b19728731 100644
 --- a/packages/playwright-core/src/server/progress.ts
 +++ b/packages/playwright-core/src/server/progress.ts
-@@ -116,12 +116,18 @@ export class ProgressController {
+@@ -133,12 +133,18 @@ export class ProgressController {
      };
  
      if (deadline) {
@@ -1137,10 +2007,10 @@ index c55bcc0..5e2f680 100644
            this._forceAbortPromise.reject(timeoutError);
            this._controller.abort(timeoutError);
 diff --git a/packages/playwright-core/types/types.d.ts b/packages/playwright-core/types/types.d.ts
-index 0bff9d3..3be8933 100644
+index 5d89ffc88..978a83229 100644
 --- a/packages/playwright-core/types/types.d.ts
 +++ b/packages/playwright-core/types/types.d.ts
-@@ -4255,6 +4255,11 @@ export interface Page {
+@@ -4698,6 +4698,11 @@ export interface Page {
      timeout?: number;
    }): Promise<Array<string>>;
  
@@ -1152,7 +2022,7 @@ index 0bff9d3..3be8933 100644
    /**
     * **NOTE** Use locator-based
     * [locator.setChecked(checked[, options])](https://playwright.dev/docs/api/class-locator#locator-set-checked)
-@@ -4590,6 +4595,11 @@ export interface Page {
+@@ -5093,6 +5098,11 @@ export interface Page {
      trial?: boolean;
    }): Promise<void>;
  
@@ -1164,7 +2034,7 @@ index 0bff9d3..3be8933 100644
    /**
     * **NOTE** Use locator-based
     * [locator.textContent([options])](https://playwright.dev/docs/api/class-locator#locator-text-content) instead. Read
-@@ -5258,6 +5268,11 @@ export interface Page {
+@@ -5860,6 +5870,11 @@ export interface Page {
  
    mouse: Mouse;
  
@@ -1176,7 +2046,7 @@ index 0bff9d3..3be8933 100644
    /**
     * API testing helper associated with this page. This method returns the same instance as
     * [browserContext.request](https://playwright.dev/docs/api/class-browsercontext#browser-context-request) on the
-@@ -6636,6 +6651,11 @@ export interface Frame {
+@@ -7380,6 +7395,11 @@ export interface Frame {
     */
    frameElement(): Promise<ElementHandle>;
  
@@ -1188,7 +2058,7 @@ index 0bff9d3..3be8933 100644
    /**
     * When working with iframes, you can create a frame locator that will enter the iframe and allow selecting elements
     * in that iframe.
-@@ -9259,6 +9279,12 @@ export interface BrowserContext {
+@@ -10333,6 +10353,12 @@ export interface BrowserContext {
     */
    exposeFunction(name: string, callback: Function): Promise<Disposable>;
  
@@ -1201,7 +2071,7 @@ index 0bff9d3..3be8933 100644
    /**
     * Grants specified permissions to the browser context. Only grants corresponding permissions to the given origin if
     * specified.
-@@ -14914,6 +14940,11 @@ export interface Locator {
+@@ -16859,6 +16885,11 @@ export interface Locator {
      timeout?: number;
    }): Promise<Array<string>>;
  
@@ -1213,7 +2083,29 @@ index 0bff9d3..3be8933 100644
    /**
     * This method waits for [actionability](https://playwright.dev/docs/actionability) checks, then focuses the element and selects all its
     * text content.
-@@ -17241,6 +17272,13 @@ export type AndroidKey =
+@@ -17565,6 +17596,21 @@ export interface BrowserType<Unused = {}> {
+    * @param options
+    */
+   connect(options: ConnectOptions & { wsEndpoint?: string }): Promise<Browser>;
++  /**
++   * Runs
++   * [`callback`](https://playwright.dev/docs/api/class-browsertype#browser-type-run-with-abort-signal-option-callback)
++   * so that every Playwright call it makes, including calls from awaits and timers it starts, is rejected with an
++   * `AbortError` once
++   * [`signal`](https://playwright.dev/docs/api/class-browsertype#browser-type-run-with-abort-signal-option-signal)
++   * aborts. Calls already running are rejected too, and with an in-process browser they are cancelled, so a pending
++   * click does not happen later. Route handlers registered inside
++   * [`callback`](https://playwright.dev/docs/api/class-browsertype#browser-type-run-with-abort-signal-option-callback)
++   * are not affected. Returns the result of
++   * [`callback`](https://playwright.dev/docs/api/class-browsertype#browser-type-run-with-abort-signal-option-callback).
++   * @param signal An `AbortSignal`.
++   * @param callback Function to run.
++   */
++  runWithAbortSignal<R>(signal: AbortSignal, callback: () => R): R;
+   /**
+    * A path where Playwright expects to find a bundled browser executable.
+    */
+@@ -19448,6 +19494,13 @@ export type AndroidKey =
  export const _electron: Electron;
  export const _android: Android;
  
@@ -1228,10 +2120,10 @@ index 0bff9d3..3be8933 100644
  export {};
  
 diff --git a/packages/protocol/spec/browserContext.yml b/packages/protocol/spec/browserContext.yml
-index b930f2a..0935c1c 100644
+index 306f757a9..9459edf4e 100644
 --- a/packages/protocol/spec/browserContext.yml
 +++ b/packages/protocol/spec/browserContext.yml
-@@ -244,6 +244,14 @@ BrowserContext:
+@@ -252,6 +252,14 @@ BrowserContext:
        returns:
          session: CDPSession
  
@@ -1247,7 +2139,7 @@ index b930f2a..0935c1c 100644
        internal: true
        parameters:
 diff --git a/packages/protocol/spec/frame.yml b/packages/protocol/spec/frame.yml
-index 00ec916..45338e8 100644
+index d936a765f..353dcf05c 100644
 --- a/packages/protocol/spec/frame.yml
 +++ b/packages/protocol/spec/frame.yml
 @@ -3,6 +3,7 @@ Frame:
@@ -1259,7 +2151,7 @@ index 00ec916..45338e8 100644
      loadStates:
        type: array
 diff --git a/packages/protocol/spec/page.yml b/packages/protocol/spec/page.yml
-index 045373a..88745b5 100644
+index be58094eb..01048b4e4 100644
 --- a/packages/protocol/spec/page.yml
 +++ b/packages/protocol/spec/page.yml
 @@ -25,6 +25,8 @@ Page:
@@ -1271,7 +2163,7 @@ index 045373a..88745b5 100644
  
    commands:
  
-@@ -669,6 +671,16 @@ Page:
+@@ -721,6 +723,16 @@ Page:
            - local
            - session
  
@@ -1288,7 +2180,7 @@ index 045373a..88745b5 100644
    events:
  
      bindingCall:
-@@ -729,6 +741,26 @@ Page:
+@@ -782,6 +794,26 @@ Page:
        parameters:
          webSocket: WebSocket
  
@@ -1315,289 +2207,201 @@ index 045373a..88745b5 100644
      worker:
        parameters:
          worker: Worker
-diff --git a/packages/protocol/src/channels.d.ts b/packages/protocol/src/channels.d.ts
-index ddec4af..1649b94 100644
---- a/packages/protocol/src/channels.d.ts
-+++ b/packages/protocol/src/channels.d.ts
-@@ -450,6 +450,7 @@ export type AndroidDeviceLaunchBrowserParams = {
-   serviceWorkers?: 'allow' | 'block',
-   selectorEngines?: SelectorEngine[],
-   testIdAttributeName?: string,
-+  focusControl?: boolean,
-   pkg?: string,
-   args?: string[],
-   proxy?: {
-@@ -522,6 +523,7 @@ export type AndroidDeviceLaunchBrowserOptions = {
-   serviceWorkers?: 'allow' | 'block',
-   selectorEngines?: SelectorEngine[],
-   testIdAttributeName?: string,
-+  focusControl?: boolean,
-   pkg?: string,
-   args?: string[],
-   proxy?: {
-@@ -968,6 +970,7 @@ export type BrowserNewContextParams = {
-   serviceWorkers?: 'allow' | 'block',
-   selectorEngines?: SelectorEngine[],
-   testIdAttributeName?: string,
-+  focusControl?: boolean,
-   proxy?: {
-     server: string,
-     bypass?: string,
-@@ -1042,6 +1045,7 @@ export type BrowserNewContextOptions = {
-   serviceWorkers?: 'allow' | 'block',
-   selectorEngines?: SelectorEngine[],
-   testIdAttributeName?: string,
-+  focusControl?: boolean,
-   proxy?: {
-     server: string,
-     bypass?: string,
-@@ -1119,6 +1123,7 @@ export type BrowserNewContextForReuseParams = {
-   serviceWorkers?: 'allow' | 'block',
-   selectorEngines?: SelectorEngine[],
-   testIdAttributeName?: string,
-+  focusControl?: boolean,
-   proxy?: {
-     server: string,
-     bypass?: string,
-@@ -1193,6 +1198,7 @@ export type BrowserNewContextForReuseOptions = {
-   serviceWorkers?: 'allow' | 'block',
-   selectorEngines?: SelectorEngine[],
-   testIdAttributeName?: string,
-+  focusControl?: boolean,
-   proxy?: {
-     server: string,
-     bypass?: string,
-@@ -1309,6 +1315,7 @@ export type BrowserContextInitializer = {
-     serviceWorkers?: 'allow' | 'block',
-     selectorEngines?: SelectorEngine[],
-     testIdAttributeName?: string,
-+    focusControl?: boolean,
-   },
- };
- export interface BrowserContextEventTarget {
-@@ -1353,6 +1360,7 @@ export interface BrowserContextChannel extends BrowserContextEventTarget, Channe
-   disableRecorder(params?: BrowserContextDisableRecorderParams, progress?: Progress): Promise<BrowserContextDisableRecorderResult>;
-   exposeConsoleApi(params?: BrowserContextExposeConsoleApiParams, progress?: Progress): Promise<BrowserContextExposeConsoleApiResult>;
-   newCDPSession(params: BrowserContextNewCDPSessionParams, progress?: Progress): Promise<BrowserContextNewCDPSessionResult>;
-+  getExistingCDPSession(params: BrowserContextGetExistingCDPSessionParams, progress?: Progress): Promise<BrowserContextGetExistingCDPSessionResult>;
-   createTempFiles(params: BrowserContextCreateTempFilesParams, progress?: Progress): Promise<BrowserContextCreateTempFilesResult>;
-   updateSubscription(params: BrowserContextUpdateSubscriptionParams, progress?: Progress): Promise<BrowserContextUpdateSubscriptionResult>;
-   clockFastForward(params: BrowserContextClockFastForwardParams, progress?: Progress): Promise<BrowserContextClockFastForwardResult>;
-@@ -1668,6 +1676,17 @@ export type BrowserContextNewCDPSessionOptions = {
- export type BrowserContextNewCDPSessionResult = {
-   session: CDPSessionChannel,
- };
-+export type BrowserContextGetExistingCDPSessionParams = {
-+  page?: PageChannel,
-+  frame?: FrameChannel,
-+};
-+export type BrowserContextGetExistingCDPSessionOptions = {
-+  page?: PageChannel,
-+  frame?: FrameChannel,
-+};
-+export type BrowserContextGetExistingCDPSessionResult = {
-+  session: CDPSessionChannel,
-+};
- export type BrowserContextCreateTempFilesParams = {
-   rootDirName?: string,
-   items: {
-@@ -1956,6 +1975,7 @@ export type BrowserTypeLaunchPersistentContextParams = {
-   serviceWorkers?: 'allow' | 'block',
-   selectorEngines?: SelectorEngine[],
-   testIdAttributeName?: string,
-+  focusControl?: boolean,
-   userDataDir: string,
-   slowMo?: number,
- };
-@@ -2044,6 +2064,7 @@ export type BrowserTypeLaunchPersistentContextOptions = {
-   serviceWorkers?: 'allow' | 'block',
-   selectorEngines?: SelectorEngine[],
-   testIdAttributeName?: string,
-+  focusControl?: boolean,
-   slowMo?: number,
- };
- export type BrowserTypeLaunchPersistentContextResult = {
-@@ -2305,6 +2326,7 @@ export interface ElectronApplicationEvents {
- export type FrameInitializer = {
-   url: string,
-   name: string,
-+  frameId: string,
-   parentFrame?: FrameChannel,
-   loadStates: LifecycleEvent[],
- };
-@@ -2395,9 +2417,11 @@ export type FrameEvalOnSelectorAllParams = {
-   expression: string,
-   isFunction?: boolean,
-   arg: SerializedArgument,
-+  isolatedContext?: boolean,
- };
- export type FrameEvalOnSelectorAllOptions = {
-   isFunction?: boolean,
-+  isolatedContext?: boolean,
- };
- export type FrameEvalOnSelectorAllResult = {
-   value: SerializedValue,
-@@ -2591,9 +2615,11 @@ export type FrameEvaluateExpressionParams = {
-   expression: string,
-   isFunction?: boolean,
-   arg: SerializedArgument,
-+  isolatedContext?: boolean,
- };
- export type FrameEvaluateExpressionOptions = {
-   isFunction?: boolean,
-+  isolatedContext?: boolean,
- };
- export type FrameEvaluateExpressionResult = {
-   value: SerializedValue,
-@@ -2602,9 +2628,11 @@ export type FrameEvaluateExpressionHandleParams = {
-   expression: string,
-   isFunction?: boolean,
-   arg: SerializedArgument,
-+  isolatedContext?: boolean,
- };
- export type FrameEvaluateExpressionHandleOptions = {
-   isFunction?: boolean,
-+  isolatedContext?: boolean,
- };
- export type FrameEvaluateExpressionHandleResult = {
-   handle: JSHandleChannel,
-@@ -3061,9 +3089,11 @@ export type JSHandleEvaluateExpressionParams = {
-   expression: string,
-   isFunction?: boolean,
-   arg: SerializedArgument,
-+  isolatedContext?: boolean,
- };
- export type JSHandleEvaluateExpressionOptions = {
-   isFunction?: boolean,
-+  isolatedContext?: boolean,
- };
- export type JSHandleEvaluateExpressionResult = {
-   value: SerializedValue,
-@@ -3072,9 +3102,11 @@ export type JSHandleEvaluateExpressionHandleParams = {
-   expression: string,
-   isFunction?: boolean,
-   arg: SerializedArgument,
-+  isolatedContext?: boolean,
- };
- export type JSHandleEvaluateExpressionHandleOptions = {
-   isFunction?: boolean,
-+  isolatedContext?: boolean,
- };
- export type JSHandleEvaluateExpressionHandleResult = {
-   handle: JSHandleChannel,
-@@ -3771,12 +3803,14 @@ export type RouteContinueParams = {
-   headers?: NameValue[],
-   postData?: Binary,
-   isFallback: boolean,
-+  patchrightInitScript?: boolean,
- };
- export type RouteContinueOptions = {
-   url?: string,
-   method?: string,
-   headers?: NameValue[],
-   postData?: Binary,
-+  patchrightInitScript?: boolean,
- };
- export type RouteContinueResult = void;
- export type RouteFulfillParams = {
-@@ -4018,6 +4052,8 @@ export type PageInitializer = {
-   isClosed: boolean,
-   opener?: PageChannel,
-   video?: ArtifactChannel,
-+  targetId?: string,
-+  sessionId?: string,
- };
- export interface PageEventTarget {
-   on(event: 'bindingCall', callback: (params: PageBindingCallEvent) => void): this;
-@@ -4033,6 +4069,7 @@ export interface PageEventTarget {
-   on(event: 'screencastFrame', callback: (params: PageScreencastFrameEvent) => void): this;
-   on(event: 'webSocketRoute', callback: (params: PageWebSocketRouteEvent) => void): this;
-   on(event: 'webSocket', callback: (params: PageWebSocketEvent) => void): this;
-+  on(event: 'mouseActionRequest', callback: (params: PageMouseActionRequestEvent) => void): this;
-   on(event: 'worker', callback: (params: PageWorkerEvent) => void): this;
- }
- export interface PageChannel extends PageEventTarget, Channel {
-@@ -4095,6 +4132,8 @@ export interface PageChannel extends PageEventTarget, Channel {
-   webStorageSetItem(params: PageWebStorageSetItemParams, progress?: Progress): Promise<PageWebStorageSetItemResult>;
-   webStorageRemoveItem(params: PageWebStorageRemoveItemParams, progress?: Progress): Promise<PageWebStorageRemoveItemResult>;
-   webStorageClear(params: PageWebStorageClearParams, progress?: Progress): Promise<PageWebStorageClearResult>;
-+  setOnMouseAction(params: PageSetOnMouseActionParams, progress?: Progress): Promise<PageSetOnMouseActionResult>;
-+  mouseActionDone(params: PageMouseActionDoneParams, progress?: Progress): Promise<PageMouseActionDoneResult>;
- }
- export type PageBindingCallEvent = {
-   binding: BindingCallChannel,
-@@ -4140,6 +4179,13 @@ export type PageWebSocketRouteEvent = {
- export type PageWebSocketEvent = {
-   webSocket: WebSocketChannel,
- };
-+export type PageMouseActionRequestEvent = {
-+  id: number,
-+  type: 'move' | 'down' | 'up' | 'wheel',
-+  x: number,
-+  y: number,
-+  button: 'left' | 'right' | 'middle' | 'none',
-+};
- export type PageWorkerEvent = {
-   worker: WorkerChannel,
- };
-@@ -4749,6 +4795,20 @@ export type PageWebStorageClearOptions = {
+diff --git a/packages/protocol/src/validator.ts b/packages/protocol/src/validator.ts
+index 4b7dbdbbf..db444a17c 100644
+--- a/packages/protocol/src/validator.ts
++++ b/packages/protocol/src/validator.ts
+@@ -205,6 +205,7 @@ scheme.AndroidDeviceLaunchBrowserParams = tObject({
+   serviceWorkers: tOptional(tEnum(['allow', 'block'])),
+   selectorEngines: tOptional(tArray(tType('SelectorEngine'))),
+   testIdAttributeName: tOptional(tString),
++  focusControl: tOptional(tBoolean),
+   pkg: tOptional(tString),
+   args: tOptional(tArray(tString)),
+   proxy: tOptional(tObject({
+@@ -515,6 +516,7 @@ scheme.BrowserNewContextParams = tObject({
+   serviceWorkers: tOptional(tEnum(['allow', 'block'])),
+   selectorEngines: tOptional(tArray(tType('SelectorEngine'))),
+   testIdAttributeName: tOptional(tString),
++  focusControl: tOptional(tBoolean),
+   proxy: tOptional(tObject({
+     server: tString,
+     bypass: tOptional(tString),
+@@ -594,6 +596,7 @@ scheme.BrowserNewContextForReuseParams = tObject({
+   serviceWorkers: tOptional(tEnum(['allow', 'block'])),
+   selectorEngines: tOptional(tArray(tType('SelectorEngine'))),
+   testIdAttributeName: tOptional(tString),
++  focusControl: tOptional(tBoolean),
+   proxy: tOptional(tObject({
+     server: tString,
+     bypass: tOptional(tString),
+@@ -695,6 +698,7 @@ scheme.BrowserContextInitializer = tObject({
+     serviceWorkers: tOptional(tEnum(['allow', 'block'])),
+     selectorEngines: tOptional(tArray(tType('SelectorEngine'))),
+     testIdAttributeName: tOptional(tString),
++    focusControl: tOptional(tBoolean),
+   }),
+ });
+ scheme.BrowserContextBindingCallEvent = tObject({
+@@ -912,6 +916,13 @@ scheme.BrowserContextNewCDPSessionParams = tObject({
+ scheme.BrowserContextNewCDPSessionResult = tObject({
+   session: tChannel(['CDPSession']),
+ });
++scheme.BrowserContextGetExistingCDPSessionParams = tObject({
++  page: tOptional(tChannel(['Page'])),
++  frame: tOptional(tChannel(['Frame'])),
++});
++scheme.BrowserContextGetExistingCDPSessionResult = tObject({
++  session: tChannel(['CDPSession']),
++});
+ scheme.BrowserContextCreateTempFilesParams = tObject({
+   rootDirName: tOptional(tString),
+   items: tArray(tObject({
+@@ -1102,6 +1113,7 @@ scheme.BrowserTypeLaunchPersistentContextParams = tObject({
+   serviceWorkers: tOptional(tEnum(['allow', 'block'])),
+   selectorEngines: tOptional(tArray(tType('SelectorEngine'))),
+   testIdAttributeName: tOptional(tString),
++  focusControl: tOptional(tBoolean),
+   userDataDir: tString,
+   slowMo: tOptional(tFloat),
+ });
+@@ -1248,6 +1260,7 @@ scheme.ElectronApplicationUpdateSubscriptionResult = tOptional(tObject({}));
+ scheme.FrameInitializer = tObject({
+   url: tString,
+   name: tString,
++  frameId: tString,
+   parentFrame: tOptional(tChannel(['Frame'])),
+   loadStates: tArray(tType('LifecycleEvent')),
+ });
+@@ -1278,6 +1291,7 @@ scheme.FrameEvalOnSelectorAllParams = tObject({
+   expression: tString,
+   isFunction: tOptional(tBoolean),
+   arg: tType('SerializedArgument'),
++  isolatedContext: tOptional(tBoolean),
+ });
+ scheme.FrameEvalOnSelectorAllResult = tObject({
+   value: tType('SerializedValue'),
+@@ -1403,6 +1417,7 @@ scheme.FrameEvaluateExpressionParams = tObject({
+   expression: tString,
+   isFunction: tOptional(tBoolean),
+   arg: tType('SerializedArgument'),
++  isolatedContext: tOptional(tBoolean),
+ });
+ scheme.FrameEvaluateExpressionResult = tObject({
+   value: tType('SerializedValue'),
+@@ -1411,6 +1426,7 @@ scheme.FrameEvaluateExpressionHandleParams = tObject({
+   expression: tString,
+   isFunction: tOptional(tBoolean),
+   arg: tType('SerializedArgument'),
++  isolatedContext: tOptional(tBoolean),
+ });
+ scheme.FrameEvaluateExpressionHandleResult = tObject({
+   handle: tChannel(['ElementHandle', 'JSHandle']),
+@@ -1714,6 +1730,7 @@ scheme.JSHandleEvaluateExpressionParams = tObject({
+   expression: tString,
+   isFunction: tOptional(tBoolean),
+   arg: tType('SerializedArgument'),
++  isolatedContext: tOptional(tBoolean),
+ });
+ scheme.ElementHandleEvaluateExpressionParams = tType('JSHandleEvaluateExpressionParams');
+ scheme.JSHandleEvaluateExpressionResult = tObject({
+@@ -1724,6 +1741,7 @@ scheme.JSHandleEvaluateExpressionHandleParams = tObject({
+   expression: tString,
+   isFunction: tOptional(tBoolean),
+   arg: tType('SerializedArgument'),
++  isolatedContext: tOptional(tBoolean),
+ });
+ scheme.ElementHandleEvaluateExpressionHandleParams = tType('JSHandleEvaluateExpressionHandleParams');
+ scheme.JSHandleEvaluateExpressionHandleResult = tObject({
+@@ -2154,6 +2172,7 @@ scheme.RouteContinueParams = tObject({
+   headers: tOptional(tArray(tType('NameValue'))),
+   postData: tOptional(tBinary),
+   isFallback: tBoolean,
++  patchrightInitScript: tOptional(tBoolean),
+ });
+ scheme.RouteContinueResult = tOptional(tObject({}));
+ scheme.RouteFulfillParams = tObject({
+@@ -2297,6 +2316,8 @@ scheme.PageInitializer = tObject({
+   isClosed: tBoolean,
+   opener: tOptional(tChannel(['Page'])),
+   video: tOptional(tChannel(['Artifact'])),
++  targetId: tOptional(tString),
++  sessionId: tOptional(tString),
+ });
+ scheme.PageBindingCallEvent = tObject({
+   binding: tChannel(['BindingCall']),
+@@ -2343,6 +2364,13 @@ scheme.PageWebSocketRouteEvent = tObject({
+ scheme.PageWebSocketEvent = tObject({
+   webSocket: tChannel(['WebSocket']),
+ });
++scheme.PageMouseActionRequestEvent = tObject({
++  id: tInt,
++  type: tEnum(['move', 'down', 'up', 'wheel']),
++  x: tFloat,
++  y: tFloat,
++  button: tEnum(['left', 'right', 'middle', 'none']),
++});
+ scheme.PageWorkerEvent = tObject({
+   worker: tChannel(['Worker']),
+ });
+@@ -2741,6 +2769,14 @@ scheme.PageWebStorageClearParams = tObject({
+   kind: tEnum(['local', 'session']),
+ });
+ scheme.PageWebStorageClearResult = tOptional(tObject({}));
++scheme.PageSetOnMouseActionParams = tObject({
++  enabled: tBoolean,
++});
++scheme.PageSetOnMouseActionResult = tOptional(tObject({}));
++scheme.PageMouseActionDoneParams = tObject({
++  id: tInt,
++});
++scheme.PageMouseActionDoneResult = tOptional(tObject({}));
+ scheme.RootInitializer = tOptional(tObject({}));
+ scheme.RootInitializeParams = tObject({
+   sdkLanguage: tType('SDKLanguage'),
+@@ -3222,6 +3258,7 @@ scheme.WorkerEvaluateExpressionParams = tObject({
+   expression: tString,
+   isFunction: tOptional(tBoolean),
+   arg: tType('SerializedArgument'),
++  isolatedContext: tOptional(tBoolean),
+ });
+ scheme.WorkerEvaluateExpressionResult = tObject({
+   value: tType('SerializedValue'),
+@@ -3230,6 +3267,7 @@ scheme.WorkerEvaluateExpressionHandleParams = tObject({
+   expression: tString,
+   isFunction: tOptional(tBoolean),
+   arg: tType('SerializedArgument'),
++  isolatedContext: tOptional(tBoolean),
+ });
+ scheme.WorkerEvaluateExpressionHandleResult = tObject({
+   handle: tChannel(['ElementHandle', 'JSHandle']),
+diff --git a/packages/utils/zones.ts b/packages/utils/zones.ts
+index b5860167b..f09a6185b 100644
+--- a/packages/utils/zones.ts
++++ b/packages/utils/zones.ts
+@@ -16,7 +16,8 @@
  
- };
- export type PageWebStorageClearResult = void;
-+export type PageSetOnMouseActionParams = {
-+  enabled: boolean,
-+};
-+export type PageSetOnMouseActionOptions = {
-+
-+};
-+export type PageSetOnMouseActionResult = void;
-+export type PageMouseActionDoneParams = {
-+  id: number,
-+};
-+export type PageMouseActionDoneOptions = {
-+
-+};
-+export type PageMouseActionDoneResult = void;
+ import { AsyncLocalStorage } from 'async_hooks';
  
- export interface PageEvents {
-   'bindingCall': PageBindingCallEvent;
-@@ -4764,6 +4824,7 @@ export interface PageEvents {
-   'screencastFrame': PageScreencastFrameEvent;
-   'webSocketRoute': PageWebSocketRouteEvent;
-   'webSocket': PageWebSocketEvent;
-+  'mouseActionRequest': PageMouseActionRequestEvent;
-   'worker': PageWorkerEvent;
- }
+-export type ZoneType = 'apiZone' | 'stepZone';
++// Playwriter: 'abortSignal' holds the signal of browserType.runWithAbortSignal().
++export type ZoneType = 'apiZone' | 'stepZone' | 'abortSignal';
  
-@@ -5526,9 +5587,11 @@ export type WorkerEvaluateExpressionParams = {
-   expression: string,
-   isFunction?: boolean,
-   arg: SerializedArgument,
-+  isolatedContext?: boolean,
- };
- export type WorkerEvaluateExpressionOptions = {
-   isFunction?: boolean,
-+  isolatedContext?: boolean,
- };
- export type WorkerEvaluateExpressionResult = {
-   value: SerializedValue,
-@@ -5537,9 +5600,11 @@ export type WorkerEvaluateExpressionHandleParams = {
-   expression: string,
-   isFunction?: boolean,
-   arg: SerializedArgument,
-+  isolatedContext?: boolean,
- };
- export type WorkerEvaluateExpressionHandleOptions = {
-   isFunction?: boolean,
-+  isolatedContext?: boolean,
- };
- export type WorkerEvaluateExpressionHandleResult = {
-   handle: JSHandleChannel,
+ const asyncLocalStorage = new AsyncLocalStorage<Zone | undefined>();
+ 
 diff --git a/utils/generate_types/overrides.d.ts b/utils/generate_types/overrides.d.ts
-index e2ec1db..e92c8ec 100644
+index 7f802f637..7ef665f92 100644
 --- a/utils/generate_types/overrides.d.ts
 +++ b/utils/generate_types/overrides.d.ts
-@@ -406,5 +406,12 @@ export type AndroidKey =
+@@ -220,6 +220,7 @@ export interface BrowserType<Unused = {}> {
+    * @deprecated
+    */
+   connect(options: ConnectOptions & { wsEndpoint?: string }): Promise<Browser>;
++  runWithAbortSignal<R>(signal: AbortSignal, callback: () => R): R;
+ }
+ 
+ export interface ConnectOverCDPTransport {
+@@ -396,5 +397,12 @@ export type AndroidKey =
  export const _electron: Electron;
  export const _android: Android;
  
