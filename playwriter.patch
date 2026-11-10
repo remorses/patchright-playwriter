@@ -436,6 +436,32 @@ index 9a2957ddb..8baddf4ff 100644
      const previousSnapshot = this._lastActionAutoexpectSnapshot;
      this._lastActionAutoexpectSnapshot = this._captureAutoExpectSnapshot();
      if (!autoExpect || isAssertAction(action) || !this._lastActionAutoexpectSnapshot)
+diff --git a/packages/isomorphic/codegen/javascript.ts b/packages/isomorphic/codegen/javascript.ts
+index ca0fcb9f6..7704d9655 100644
+--- a/packages/isomorphic/codegen/javascript.ts
++++ b/packages/isomorphic/codegen/javascript.ts
+@@ -41,6 +41,10 @@ export class JavaScriptLanguageGenerator implements LanguageGenerator {
+     this._pageAliases.clear();
+   }
+ 
++  pageAlias(pageGuid: string): string {
++    return this._pageAlias(pageGuid);
++  }
++
+   private _pageAlias(pageGuid: string): string {
+     let alias = this._pageAliases.get(pageGuid);
+     if (!alias) {
+diff --git a/packages/isomorphic/codegen/types.ts b/packages/isomorphic/codegen/types.ts
+index 85bea0e8f..ba0c04e74 100644
+--- a/packages/isomorphic/codegen/types.ts
++++ b/packages/isomorphic/codegen/types.ts
+@@ -48,4 +48,6 @@ export interface LanguageGenerator {
+   generateHeader(options: LanguageGeneratorOptions): string;
+   generateAction(actionInContext: actions.ActionInContext, options: LanguageGeneratorOptions): string;
+   generateFooter(saveStorage: string | undefined): string;
++  // Playwriter: alias the generated code uses for this page, e.g. `page1`.
++  pageAlias?(pageGuid: string): string;
+ }
 diff --git a/packages/isomorphic/protocolMetainfo.ts b/packages/isomorphic/protocolMetainfo.ts
 index e8b0ae8c3..3a0d2730d 100644
 --- a/packages/isomorphic/protocolMetainfo.ts
@@ -599,10 +625,45 @@ index d9a21b1c1..398555b32 100644
    "license": "Apache-2.0",
    "exports": {
 diff --git a/packages/playwright-core/src/client/browserContext.ts b/packages/playwright-core/src/client/browserContext.ts
-index 264fd7a59..c318dce0f 100644
+index 264fd7a59..1a941da10 100644
 --- a/packages/playwright-core/src/client/browserContext.ts
 +++ b/packages/playwright-core/src/client/browserContext.ts
-@@ -529,6 +529,13 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
+@@ -55,10 +55,13 @@ import type { URLMatch } from '@isomorphic/urlMatch';
+ import type * as channels from './channels';
+ import type * as actions from '@isomorphic/codegen/actions';
+ 
++// Playwriter: `frame` has the page alias used in `code` and the frames of the action selector.
++type RecorderFrame = channels.BrowserContextRecorderEventEvent['frame'];
++
+ interface RecorderEventSink {
+-  actionAdded?(page: Page, action: actions.Action, code: string): void;
+-  actionUpdated?(page: Page, action: actions.Action, code: string): void;
+-  signalAdded?(page: Page, signal: actions.Signal, code: string): void;
++  actionAdded?(page: Page, action: actions.Action, code: string, frame: RecorderFrame): void;
++  actionUpdated?(page: Page, action: actions.Action, code: string, frame: RecorderFrame): void;
++  signalAdded?(page: Page, signal: actions.Signal, code: string, frame: RecorderFrame): void;
+ }
+ 
+ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel> implements api.BrowserContext {
+@@ -169,13 +172,13 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
+     this._channel.on('response', ({ response, page }) =>
+       this._onResponse(network.Response.from(response), Page.fromNullable(page)),
+     );
+-    this._channel.on('recorderEvent', ({ event, data, page, code }) => {
++    this._channel.on('recorderEvent', ({ event, data, page, code, frame }) => {
+       if (event === 'actionAdded')
+-        this._onRecorderEventSink?.actionAdded?.(Page.from(page), data as actions.Action, code);
++        this._onRecorderEventSink?.actionAdded?.(Page.from(page), data as actions.Action, code, frame);
+       else if (event === 'actionUpdated')
+-        this._onRecorderEventSink?.actionUpdated?.(Page.from(page), data as actions.Action, code);
++        this._onRecorderEventSink?.actionUpdated?.(Page.from(page), data as actions.Action, code, frame);
+       else if (event === 'signalAdded')
+-        this._onRecorderEventSink?.signalAdded?.(Page.from(page), data as actions.Signal, code);
++        this._onRecorderEventSink?.signalAdded?.(Page.from(page), data as actions.Signal, code, frame);
+     });
+     this._closedPromise = new Promise(f => this.once(Events.BrowserContext.Close, f));
+ 
+@@ -529,6 +532,13 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
      return CDPSession.from(result.session);
    }
  
@@ -685,7 +746,7 @@ index 079c4e36c..da01b19ec 100644
  
  function logApiCall(logger: Logger | undefined, message: string) {
 diff --git a/packages/playwright-core/src/client/channels.d.ts b/packages/playwright-core/src/client/channels.d.ts
-index dd93e916e..d8527f741 100644
+index dd93e916e..54cc4ffa6 100644
 --- a/packages/playwright-core/src/client/channels.d.ts
 +++ b/packages/playwright-core/src/client/channels.d.ts
 @@ -437,6 +437,7 @@ export type AndroidDeviceLaunchBrowserParams = {
@@ -752,7 +813,18 @@ index dd93e916e..d8527f741 100644
    createTempFiles(params: BrowserContextCreateTempFilesParams, options: TimeoutOptions): Promise<BrowserContextCreateTempFilesResult>;
    updateSubscription(params: BrowserContextUpdateSubscriptionParams, options: TimeoutOptions): Promise<BrowserContextUpdateSubscriptionResult>;
    clockFastForward(params: BrowserContextClockFastForwardParams, options: TimeoutOptions): Promise<BrowserContextClockFastForwardResult>;
-@@ -1658,6 +1666,17 @@ export type BrowserContextNewCDPSessionOptions = {
+@@ -1418,6 +1426,10 @@ export type BrowserContextRecorderEventEvent = {
+   data: any,
+   page: PageChannel,
+   code: string,
++  frame?: {
++    pageAlias?: string,
++    framePath: string[],
++  },
+ };
+ export type BrowserContextAddCookiesParams = {
+   cookies: SetNetworkCookie[],
+@@ -1658,6 +1670,17 @@ export type BrowserContextNewCDPSessionOptions = {
  export type BrowserContextNewCDPSessionResult = {
    session: CDPSessionChannel,
  };
@@ -770,7 +842,7 @@ index dd93e916e..d8527f741 100644
  export type BrowserContextCreateTempFilesParams = {
    rootDirName?: string,
    items: {
-@@ -1948,6 +1967,7 @@ export type BrowserTypeLaunchPersistentContextParams = {
+@@ -1948,6 +1971,7 @@ export type BrowserTypeLaunchPersistentContextParams = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -778,7 +850,7 @@ index dd93e916e..d8527f741 100644
    userDataDir: string,
    slowMo?: number,
  };
-@@ -2037,6 +2057,7 @@ export type BrowserTypeLaunchPersistentContextOptions = {
+@@ -2037,6 +2061,7 @@ export type BrowserTypeLaunchPersistentContextOptions = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -786,7 +858,7 @@ index dd93e916e..d8527f741 100644
    slowMo?: number,
  };
  export type BrowserTypeLaunchPersistentContextResult = {
-@@ -2276,6 +2297,7 @@ export interface ElectronApplicationEvents {
+@@ -2276,6 +2301,7 @@ export interface ElectronApplicationEvents {
  export type FrameInitializer = {
    url: string,
    name: string,
@@ -794,7 +866,7 @@ index dd93e916e..d8527f741 100644
    parentFrame?: FrameChannel,
    loadStates: LifecycleEvent[],
  };
-@@ -2369,9 +2391,11 @@ export type FrameEvalOnSelectorAllParams = {
+@@ -2369,9 +2395,11 @@ export type FrameEvalOnSelectorAllParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -806,7 +878,7 @@ index dd93e916e..d8527f741 100644
  };
  export type FrameEvalOnSelectorAllResult = {
    value: SerializedValue,
-@@ -2582,9 +2606,11 @@ export type FrameEvaluateExpressionParams = {
+@@ -2582,9 +2610,11 @@ export type FrameEvaluateExpressionParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -818,7 +890,7 @@ index dd93e916e..d8527f741 100644
  };
  export type FrameEvaluateExpressionResult = {
    value: SerializedValue,
-@@ -2593,9 +2619,11 @@ export type FrameEvaluateExpressionHandleParams = {
+@@ -2593,9 +2623,11 @@ export type FrameEvaluateExpressionHandleParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -830,7 +902,7 @@ index dd93e916e..d8527f741 100644
  };
  export type FrameEvaluateExpressionHandleResult = {
    handle: JSHandleChannel,
-@@ -3065,9 +3093,11 @@ export type JSHandleEvaluateExpressionParams = {
+@@ -3065,9 +3097,11 @@ export type JSHandleEvaluateExpressionParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -842,7 +914,7 @@ index dd93e916e..d8527f741 100644
  };
  export type JSHandleEvaluateExpressionResult = {
    value: SerializedValue,
-@@ -3076,9 +3106,11 @@ export type JSHandleEvaluateExpressionHandleParams = {
+@@ -3076,9 +3110,11 @@ export type JSHandleEvaluateExpressionHandleParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -854,7 +926,7 @@ index dd93e916e..d8527f741 100644
  };
  export type JSHandleEvaluateExpressionHandleResult = {
    handle: JSHandleChannel,
-@@ -3751,12 +3783,14 @@ export type RouteContinueParams = {
+@@ -3751,12 +3787,14 @@ export type RouteContinueParams = {
    headers?: NameValue[],
    postData?: Binary,
    isFallback: boolean,
@@ -869,7 +941,7 @@ index dd93e916e..d8527f741 100644
  };
  export type RouteContinueResult = void;
  export type RouteFulfillParams = {
-@@ -3967,6 +4001,8 @@ export type PageInitializer = {
+@@ -3967,6 +4005,8 @@ export type PageInitializer = {
    isClosed: boolean,
    opener?: PageChannel,
    video?: ArtifactChannel,
@@ -878,7 +950,7 @@ index dd93e916e..d8527f741 100644
  };
  export interface PageEventTarget {
    on(event: 'bindingCall', callback: (params: PageBindingCallEvent) => void): this;
-@@ -3982,6 +4018,7 @@ export interface PageEventTarget {
+@@ -3982,6 +4022,7 @@ export interface PageEventTarget {
    on(event: 'screencastFrame', callback: (params: PageScreencastFrameEvent) => void): this;
    on(event: 'webSocketRoute', callback: (params: PageWebSocketRouteEvent) => void): this;
    on(event: 'webSocket', callback: (params: PageWebSocketEvent) => void): this;
@@ -886,7 +958,7 @@ index dd93e916e..d8527f741 100644
    on(event: 'worker', callback: (params: PageWorkerEvent) => void): this;
  }
  export interface PageChannel extends PageEventTarget, Channel {
-@@ -4045,6 +4082,8 @@ export interface PageChannel extends PageEventTarget, Channel {
+@@ -4045,6 +4086,8 @@ export interface PageChannel extends PageEventTarget, Channel {
    webStorageSetItem(params: PageWebStorageSetItemParams, options: TimeoutOptions): Promise<PageWebStorageSetItemResult>;
    webStorageRemoveItem(params: PageWebStorageRemoveItemParams, options: TimeoutOptions): Promise<PageWebStorageRemoveItemResult>;
    webStorageClear(params: PageWebStorageClearParams, options: TimeoutOptions): Promise<PageWebStorageClearResult>;
@@ -895,7 +967,7 @@ index dd93e916e..d8527f741 100644
  }
  export type PageBindingCallEvent = {
    binding: BindingCallChannel,
-@@ -4091,6 +4130,13 @@ export type PageWebSocketRouteEvent = {
+@@ -4091,6 +4134,13 @@ export type PageWebSocketRouteEvent = {
  export type PageWebSocketEvent = {
    webSocket: WebSocketChannel,
  };
@@ -909,7 +981,7 @@ index dd93e916e..d8527f741 100644
  export type PageWorkerEvent = {
    worker: WorkerChannel,
  };
-@@ -4717,6 +4763,20 @@ export type PageWebStorageClearOptions = {
+@@ -4717,6 +4767,20 @@ export type PageWebStorageClearOptions = {
  
  };
  export type PageWebStorageClearResult = void;
@@ -930,7 +1002,7 @@ index dd93e916e..d8527f741 100644
  
  export interface PageEvents {
    'bindingCall': PageBindingCallEvent;
-@@ -4732,6 +4792,7 @@ export interface PageEvents {
+@@ -4732,6 +4796,7 @@ export interface PageEvents {
    'screencastFrame': PageScreencastFrameEvent;
    'webSocketRoute': PageWebSocketRouteEvent;
    'webSocket': PageWebSocketEvent;
@@ -938,7 +1010,7 @@ index dd93e916e..d8527f741 100644
    'worker': PageWorkerEvent;
  }
  
-@@ -5336,9 +5397,11 @@ export type WorkerEvaluateExpressionParams = {
+@@ -5336,9 +5401,11 @@ export type WorkerEvaluateExpressionParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -950,7 +1022,7 @@ index dd93e916e..d8527f741 100644
  };
  export type WorkerEvaluateExpressionResult = {
    value: SerializedValue,
-@@ -5347,9 +5410,11 @@ export type WorkerEvaluateExpressionHandleParams = {
+@@ -5347,9 +5414,11 @@ export type WorkerEvaluateExpressionHandleParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1149,7 +1221,7 @@ index d5a5706de..f1e2ffdcd 100644
  
    static createForEvent(channelOwner: ChannelOwner, event: string) {
 diff --git a/packages/playwright-core/src/server/channels.d.ts b/packages/playwright-core/src/server/channels.d.ts
-index 8e61916cd..eafbdc616 100644
+index 8e61916cd..52dc91888 100644
 --- a/packages/playwright-core/src/server/channels.d.ts
 +++ b/packages/playwright-core/src/server/channels.d.ts
 @@ -438,6 +438,7 @@ export type AndroidDeviceLaunchBrowserParams = {
@@ -1216,7 +1288,18 @@ index 8e61916cd..eafbdc616 100644
    createTempFiles(params: BrowserContextCreateTempFilesParams, progress: Progress): Promise<BrowserContextCreateTempFilesResult>;
    updateSubscription(params: BrowserContextUpdateSubscriptionParams, progress: Progress): Promise<BrowserContextUpdateSubscriptionResult>;
    clockFastForward(params: BrowserContextClockFastForwardParams, progress: Progress): Promise<BrowserContextClockFastForwardResult>;
-@@ -1659,6 +1667,17 @@ export type BrowserContextNewCDPSessionOptions = {
+@@ -1419,6 +1427,10 @@ export type BrowserContextRecorderEventEvent = {
+   data: any,
+   page: PageChannel,
+   code: string,
++  frame?: {
++    pageAlias?: string,
++    framePath: string[],
++  },
+ };
+ export type BrowserContextAddCookiesParams = {
+   cookies: SetNetworkCookie[],
+@@ -1659,6 +1671,17 @@ export type BrowserContextNewCDPSessionOptions = {
  export type BrowserContextNewCDPSessionResult = {
    session: CDPSessionChannel,
  };
@@ -1234,7 +1317,7 @@ index 8e61916cd..eafbdc616 100644
  export type BrowserContextCreateTempFilesParams = {
    rootDirName?: string,
    items: {
-@@ -1949,6 +1968,7 @@ export type BrowserTypeLaunchPersistentContextParams = {
+@@ -1949,6 +1972,7 @@ export type BrowserTypeLaunchPersistentContextParams = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -1242,7 +1325,7 @@ index 8e61916cd..eafbdc616 100644
    userDataDir: string,
    slowMo?: number,
  };
-@@ -2038,6 +2058,7 @@ export type BrowserTypeLaunchPersistentContextOptions = {
+@@ -2038,6 +2062,7 @@ export type BrowserTypeLaunchPersistentContextOptions = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -1250,7 +1333,7 @@ index 8e61916cd..eafbdc616 100644
    slowMo?: number,
  };
  export type BrowserTypeLaunchPersistentContextResult = {
-@@ -2277,6 +2298,7 @@ export interface ElectronApplicationEvents {
+@@ -2277,6 +2302,7 @@ export interface ElectronApplicationEvents {
  export type FrameInitializer = {
    url: string,
    name: string,
@@ -1258,7 +1341,7 @@ index 8e61916cd..eafbdc616 100644
    parentFrame?: FrameChannel,
    loadStates: LifecycleEvent[],
  };
-@@ -2370,9 +2392,11 @@ export type FrameEvalOnSelectorAllParams = {
+@@ -2370,9 +2396,11 @@ export type FrameEvalOnSelectorAllParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1270,7 +1353,7 @@ index 8e61916cd..eafbdc616 100644
  };
  export type FrameEvalOnSelectorAllResult = {
    value: SerializedValue,
-@@ -2583,9 +2607,11 @@ export type FrameEvaluateExpressionParams = {
+@@ -2583,9 +2611,11 @@ export type FrameEvaluateExpressionParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1282,7 +1365,7 @@ index 8e61916cd..eafbdc616 100644
  };
  export type FrameEvaluateExpressionResult = {
    value: SerializedValue,
-@@ -2594,9 +2620,11 @@ export type FrameEvaluateExpressionHandleParams = {
+@@ -2594,9 +2624,11 @@ export type FrameEvaluateExpressionHandleParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1294,7 +1377,7 @@ index 8e61916cd..eafbdc616 100644
  };
  export type FrameEvaluateExpressionHandleResult = {
    handle: JSHandleChannel,
-@@ -3066,9 +3094,11 @@ export type JSHandleEvaluateExpressionParams = {
+@@ -3066,9 +3098,11 @@ export type JSHandleEvaluateExpressionParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1306,7 +1389,7 @@ index 8e61916cd..eafbdc616 100644
  };
  export type JSHandleEvaluateExpressionResult = {
    value: SerializedValue,
-@@ -3077,9 +3107,11 @@ export type JSHandleEvaluateExpressionHandleParams = {
+@@ -3077,9 +3111,11 @@ export type JSHandleEvaluateExpressionHandleParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1318,7 +1401,7 @@ index 8e61916cd..eafbdc616 100644
  };
  export type JSHandleEvaluateExpressionHandleResult = {
    handle: JSHandleChannel,
-@@ -3752,12 +3784,14 @@ export type RouteContinueParams = {
+@@ -3752,12 +3788,14 @@ export type RouteContinueParams = {
    headers?: NameValue[],
    postData?: Binary,
    isFallback: boolean,
@@ -1333,7 +1416,7 @@ index 8e61916cd..eafbdc616 100644
  };
  export type RouteContinueResult = void;
  export type RouteFulfillParams = {
-@@ -3968,6 +4002,8 @@ export type PageInitializer = {
+@@ -3968,6 +4006,8 @@ export type PageInitializer = {
    isClosed: boolean,
    opener?: PageChannel,
    video?: ArtifactChannel,
@@ -1342,7 +1425,7 @@ index 8e61916cd..eafbdc616 100644
  };
  export interface PageEventTarget {
    _dispatchEvent(event: 'bindingCall', params?: PageBindingCallEvent): void;
-@@ -3983,6 +4019,7 @@ export interface PageEventTarget {
+@@ -3983,6 +4023,7 @@ export interface PageEventTarget {
    _dispatchEvent(event: 'screencastFrame', params?: PageScreencastFrameEvent): void;
    _dispatchEvent(event: 'webSocketRoute', params?: PageWebSocketRouteEvent): void;
    _dispatchEvent(event: 'webSocket', params?: PageWebSocketEvent): void;
@@ -1350,7 +1433,7 @@ index 8e61916cd..eafbdc616 100644
    _dispatchEvent(event: 'worker', params?: PageWorkerEvent): void;
  }
  export interface PageChannel extends PageEventTarget, Channel {
-@@ -4046,6 +4083,8 @@ export interface PageChannel extends PageEventTarget, Channel {
+@@ -4046,6 +4087,8 @@ export interface PageChannel extends PageEventTarget, Channel {
    webStorageSetItem(params: PageWebStorageSetItemParams, progress: Progress): Promise<PageWebStorageSetItemResult>;
    webStorageRemoveItem(params: PageWebStorageRemoveItemParams, progress: Progress): Promise<PageWebStorageRemoveItemResult>;
    webStorageClear(params: PageWebStorageClearParams, progress: Progress): Promise<PageWebStorageClearResult>;
@@ -1359,7 +1442,7 @@ index 8e61916cd..eafbdc616 100644
  }
  export type PageBindingCallEvent = {
    binding: BindingCallChannel,
-@@ -4092,6 +4131,13 @@ export type PageWebSocketRouteEvent = {
+@@ -4092,6 +4135,13 @@ export type PageWebSocketRouteEvent = {
  export type PageWebSocketEvent = {
    webSocket: WebSocketChannel,
  };
@@ -1373,7 +1456,7 @@ index 8e61916cd..eafbdc616 100644
  export type PageWorkerEvent = {
    worker: WorkerChannel,
  };
-@@ -4718,6 +4764,20 @@ export type PageWebStorageClearOptions = {
+@@ -4718,6 +4768,20 @@ export type PageWebStorageClearOptions = {
  
  };
  export type PageWebStorageClearResult = void;
@@ -1394,7 +1477,7 @@ index 8e61916cd..eafbdc616 100644
  
  export interface PageEvents {
    'bindingCall': PageBindingCallEvent;
-@@ -4733,6 +4793,7 @@ export interface PageEvents {
+@@ -4733,6 +4797,7 @@ export interface PageEvents {
    'screencastFrame': PageScreencastFrameEvent;
    'webSocketRoute': PageWebSocketRouteEvent;
    'webSocket': PageWebSocketEvent;
@@ -1402,7 +1485,7 @@ index 8e61916cd..eafbdc616 100644
    'worker': PageWorkerEvent;
  }
  
-@@ -5337,9 +5398,11 @@ export type WorkerEvaluateExpressionParams = {
+@@ -5337,9 +5402,11 @@ export type WorkerEvaluateExpressionParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1414,7 +1497,7 @@ index 8e61916cd..eafbdc616 100644
  };
  export type WorkerEvaluateExpressionResult = {
    value: SerializedValue,
-@@ -5348,9 +5411,11 @@ export type WorkerEvaluateExpressionHandleParams = {
+@@ -5348,9 +5415,11 @@ export type WorkerEvaluateExpressionHandleParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1662,9 +1745,20 @@ index 134658119..44edd4785 100644
  }
  
 diff --git a/packages/playwright-core/src/server/dispatchers/browserContextDispatcher.ts b/packages/playwright-core/src/server/dispatchers/browserContextDispatcher.ts
-index aaac53316..14d91b900 100644
+index aaac53316..d27e680f6 100644
 --- a/packages/playwright-core/src/server/dispatchers/browserContextDispatcher.ts
 +++ b/packages/playwright-core/src/server/dispatchers/browserContextDispatcher.ts
+@@ -409,8 +409,8 @@ export class BrowserContextDispatcher
+     if (this._recorderApp) throw new Error('Recording is already in progress.');
+     // Recorder events only go to the connection that started the recording.
+     this._recorderApp = await progress.race(
+-      ProgrammaticRecorderApp.start(this._context, params, ({ event, data, page, code }) => {
+-        this._dispatchEvent('recorderEvent', { event, data, code, page: PageDispatcher.from(this, page) });
++      ProgrammaticRecorderApp.start(this._context, params, ({ event, data, page, code, frame }) => {
++        this._dispatchEvent('recorderEvent', { event, data, code, page: PageDispatcher.from(this, page), frame });
+       }),
+     );
+   }
 @@ -450,6 +450,14 @@ export class BrowserContextDispatcher
      };
    }
@@ -1861,36 +1955,40 @@ index a172e4ed5..bd063afd8 100644
      await injectedScriptHandle.evaluate(
        (injectedScript, { source, arg }) => {
 diff --git a/packages/playwright-core/src/server/input.ts b/packages/playwright-core/src/server/input.ts
-index 2a30b05e4..1f0f686ff 100644
+index 2a30b05e4..69f5d1f41 100644
 --- a/packages/playwright-core/src/server/input.ts
 +++ b/packages/playwright-core/src/server/input.ts
-@@ -224,6 +224,9 @@ export class Mouse {
+@@ -224,6 +224,11 @@ export class Mouse {
      const fromY = this._y;
      this._x = x;
      this._y = y;
 +    // Playwriter: notify callback with final target position before the move loop,
 +    // so the ghost cursor can animate to the destination ahead of raw dispatch.
-+    await this._page._onMouseAction?.({ type: 'move', x, y, button: this._lastButton });
++    // Only await when set: an extra await reorders the concurrent down/up of a plain dblclick.
++    if (this._page._onMouseAction)
++      await this._page._onMouseAction({ type: 'move', x, y, button: this._lastButton });
      for (let i = 1; i <= steps; i++) {
        const middleX = fromX + (x - fromX) * (i / steps);
        const middleY = fromY + (y - fromY) * (i / steps);
-@@ -240,6 +243,7 @@ export class Mouse {
+@@ -240,6 +245,8 @@ export class Mouse {
      const { button = 'left', clickCount = 1 } = options;
      this._lastButton = button;
      this._buttons.add(button);
-+    await this._page._onMouseAction?.({ type: 'down', x: this._x, y: this._y, button });
++    if (this._page._onMouseAction)
++      await this._page._onMouseAction({ type: 'down', x: this._x, y: this._y, button });
      await this._raw.down(progress, this._x, this._y, this._lastButton, this._buttons, this._keyboard._modifiers(), clickCount);
    }
  
-@@ -250,6 +254,7 @@ export class Mouse {
+@@ -250,6 +257,8 @@ export class Mouse {
  
    async up(progress: Progress, options: { button?: types.MouseButton, clickCount?: number } = {}) {
      const { button = 'left', clickCount = 1 } = options;
-+    await this._page._onMouseAction?.({ type: 'up', x: this._x, y: this._y, button });
++    if (this._page._onMouseAction)
++      await this._page._onMouseAction({ type: 'up', x: this._x, y: this._y, button });
      this._lastButton = 'none';
      this._buttons.delete(button);
      await this._raw.up(progress, this._x, this._y, button, this._buttons, this._keyboard._modifiers(), clickCount);
-@@ -271,6 +276,15 @@ export class Mouse {
+@@ -271,6 +280,15 @@ export class Mouse {
          if (cc < clickCount)
            await progress.wait(delay);
        }
@@ -1906,11 +2004,12 @@ index 2a30b05e4..1f0f686ff 100644
      } else {
        progress.setAllowConcurrentOrNestedRaces(true);
        const promises = [];
-@@ -290,6 +304,7 @@ export class Mouse {
+@@ -290,6 +308,8 @@ export class Mouse {
  
    async apiWheel(progress: Progress, deltaX: number, deltaY: number) {
      await this._page.instrumentation.onBeforeInputAction(progress, this._page);
-+    await this._page._onMouseAction?.({ type: 'wheel', x: this._x, y: this._y, button: this._lastButton });
++    if (this._page._onMouseAction)
++      await this._page._onMouseAction({ type: 'wheel', x: this._x, y: this._y, button: this._lastButton });
      await this._raw.wheel(progress, this._x, this._y, this._buttons, this._keyboard._modifiers(), deltaX, deltaY);
    }
  }
@@ -2021,6 +2120,168 @@ index 43b0137e7..b19728731 100644
            this._state = { error: timeoutError };
            this._forceAbortPromise.reject(timeoutError);
            this._controller.abort(timeoutError);
+diff --git a/packages/playwright-core/src/server/recorder.ts b/packages/playwright-core/src/server/recorder.ts
+index 1ef8b79de..b0e37b2f1 100644
+--- a/packages/playwright-core/src/server/recorder.ts
++++ b/packages/playwright-core/src/server/recorder.ts
+@@ -131,7 +131,7 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
+         if (this._enabled)
+           this.emit(RecorderEvent.SignalAdded, signal);
+       },
+-    });
++    }, this._recorderMode !== 'api');
+ 
+     context.on(BrowserContext.Events.BeforeClose, () => {
+       this._signalProcessor.flush();
+diff --git a/packages/playwright-core/src/server/recorder/recorderApp.ts b/packages/playwright-core/src/server/recorder/recorderApp.ts
+index 1c58b8640..3d5c15e0c 100644
+--- a/packages/playwright-core/src/server/recorder/recorderApp.ts
++++ b/packages/playwright-core/src/server/recorder/recorderApp.ts
+@@ -28,13 +28,14 @@ import { launchApp } from '../launchApp';
+ import { nullProgress, ProgressController } from '../progress';
+ import { ThrottledFile } from './throttledFile';
+ import { collapseActions, shouldMergeAction } from './recorderUtils';
++import { supersedesAction } from './recorderSignalProcessor';
+ import { Recorder, RecorderEvent } from '../recorder';
+ import { BrowserContext } from '../browserContext';
+ 
+ import type { Page } from '../page';
+ import type * as actions from '@isomorphic/codegen/actions';
+ import type { CallLog, ElementInfo, Mode, RecorderBackend, RecorderFrontend, Source } from '@recorder/recorderTypes';
+-import type { Language, LanguageGeneratorOptions } from '@isomorphic/codegen/types';
++import type { Language, LanguageGenerator, LanguageGeneratorOptions } from '@isomorphic/codegen/types';
+ import type * as channels from '../channels';
+ import type { Progress } from '../progress';
+ import type { AriaTemplateNode } from '@isomorphic/ariaSnapshot';
+@@ -353,8 +354,14 @@ export type ProgrammaticRecorderEvent = {
+   data: any;
+   page: Page;
+   code: string;
++  frame?: { pageAlias?: string, framePath: string[] };
+ };
+ 
++// Playwriter: frames are part of the 1.64 full selector, split them back out for recordings.
++function framePathOf(selector: string | undefined): string[] {
++  return selector?.split(' >> internal:control=enter-frame >> ').slice(0, -1) ?? [];
++}
++
+ // Each client that records through the api gets its own app, so that clients
+ // sharing the context only receive events of the recordings they started.
+ export class ProgrammaticRecorderApp {
+@@ -385,7 +392,7 @@ export class ProgrammaticRecorderApp {
+       launchOptions: { headless: false },
+       contextOptions: {},
+     };
+-    const languageGenerator = languages.find(l => l.id === params.language) ?? languages.find(l => l.id === 'playwright-test')!;
++    const languageGenerator: LanguageGenerator = languages.find(l => l.id === params.language) ?? languages.find(l => l.id === 'playwright-test')!;
+ 
+     this._listeners = [
+       eventsHelper.addEventListener(recorder, RecorderEvent.ActionAdded, recordedAction => {
+@@ -395,7 +402,10 @@ export class ProgrammaticRecorderApp {
+         // Other apps receive the same object, so keep the signals of this app separate.
+         const actionInContext = { ...recordedAction, signals: [...recordedAction.signals] };
+         let event: 'actionAdded' | 'actionUpdated' = 'actionAdded';
+-        if (shouldMergeAction(actionInContext, lastAction)) {
++        // Playwriter: the api recorder is not buffered, so a double click arrives as a second click.
++        // Navigations are not merged here: without the buffer window they can be seconds apart.
++        const isDoubleClick = actionInContext.action.name === 'click' && !!lastAction && supersedesAction(actionInContext, lastAction);
++        if (shouldMergeAction(actionInContext, lastAction) || isDoubleClick) {
+           event = 'actionUpdated';
+           // Signals already reported for the superseded action still belong to this one.
+           actionInContext.signals.unshift(...lastAction!.signals);
+@@ -403,7 +413,8 @@ export class ProgrammaticRecorderApp {
+         lastAction = actionInContext;
+         lastActionPage = page;
+         const code = languageGenerator.generateAction(actionInContext, languageGeneratorOptions);
+-        onEvent({ event, data: actionInContext.action, page, code });
++        const frame = { pageAlias: languageGenerator.pageAlias?.(page.guid), framePath: framePathOf((actionInContext.action as actions.ActionWithSelector).selector) };
++        onEvent({ event, data: actionInContext.action, page, code, frame });
+       }),
+       eventsHelper.addEventListener(recorder, RecorderEvent.SignalAdded, signalInContext => {
+         const page = findPageByGuid(inspectedContext, signalInContext.pageGuid);
+@@ -416,7 +427,7 @@ export class ProgrammaticRecorderApp {
+           lastAction.signals.push(signalInContext.signal);
+           code = languageGenerator.generateAction(lastAction, languageGeneratorOptions);
+         }
+-        onEvent({ event: 'signalAdded', data: signalInContext.signal, page, code });
++        onEvent({ event: 'signalAdded', data: signalInContext.signal, page, code, frame: { pageAlias: languageGenerator.pageAlias?.(page.guid), framePath: [] } });
+       }),
+     ];
+   }
+diff --git a/packages/playwright-core/src/server/recorder/recorderSignalProcessor.ts b/packages/playwright-core/src/server/recorder/recorderSignalProcessor.ts
+index eb86831f2..b4e5000dc 100644
+--- a/packages/playwright-core/src/server/recorder/recorderSignalProcessor.ts
++++ b/packages/playwright-core/src/server/recorder/recorderSignalProcessor.ts
+@@ -34,18 +34,22 @@ type BufferedSignal = { frame: Frame, signal: Signal, timestamp: number };
+ 
+ export class RecorderSignalProcessor {
+   private _delegate: ProcessorDelegate;
++  private _bufferActions: boolean;
+   private _lastAction: actions.ActionInContext | null = null;
+   private _lastActionTimestamp = 0;
+   private _pendingAction: { actionInContext: actions.ActionInContext, receivedAt: number, signals: BufferedSignal[], timeout: NodeJS.Timeout } | undefined;
+ 
+-  constructor(actionSink: ProcessorDelegate) {
++  // Playwriter: the api recorder reports actions live (bufferActions false); its consumer
++  // merges superseding actions itself, see supersedesAction.
++  constructor(actionSink: ProcessorDelegate, bufferActions = true) {
+     this._delegate = actionSink;
++    this._bufferActions = bufferActions;
+   }
+ 
+   addAction(actionInContext: actions.ActionInContext) {
+     const timestamp = monotonicTime();
+     if (this._pendingAction) {
+-      if (this._supersedes(actionInContext, this._pendingAction.actionInContext)) {
++      if (supersedesAction(actionInContext, this._pendingAction.actionInContext)) {
+         this._pendingAction.actionInContext = actionInContext;
+         this._pendingAction.receivedAt = timestamp;
+         this._resetPendingTimeout();
+@@ -82,24 +86,12 @@ export class RecorderSignalProcessor {
+   }
+ 
+   private _shouldBuffer(actionInContext: actions.ActionInContext): boolean {
++    if (!this._bufferActions)
++      return false;
+     const action = actionInContext.action;
+     return (action.name === 'click' && action.button === 'left') || action.name === 'navigate';
+   }
+ 
+-  private _supersedes(actionInContext: actions.ActionInContext, pending: actions.ActionInContext): boolean {
+-    const action = actionInContext.action;
+-    const pendingAction = pending.action;
+-    if (actionInContext.pageGuid !== pending.pageGuid)
+-      return false;
+-    // A higher click count on the same target is a double (or triple) click.
+-    if (action.name === 'click' && pendingAction.name === 'click')
+-      return action.selector === pendingAction.selector && action.clickCount > pendingAction.clickCount;
+-    // Another navigation on the same page supersedes the previous url.
+-    if (action.name === 'navigate' && pendingAction.name === 'navigate')
+-      return true;
+-    return false;
+-  }
+-
+   private _resetPendingTimeout() {
+     if (!this._pendingAction)
+       return;
+@@ -163,3 +155,17 @@ export class RecorderSignalProcessor {
+     });
+   }
+ }
++
++export function supersedesAction(actionInContext: actions.ActionInContext, pending: actions.ActionInContext): boolean {
++  const action = actionInContext.action;
++  const pendingAction = pending.action;
++  if (actionInContext.pageGuid !== pending.pageGuid)
++    return false;
++  // A higher click count on the same target is a double (or triple) click.
++  if (action.name === 'click' && pendingAction.name === 'click')
++    return action.selector === pendingAction.selector && action.clickCount > pendingAction.clickCount;
++  // Another navigation on the same page supersedes the previous url.
++  if (action.name === 'navigate' && pendingAction.name === 'navigate')
++    return true;
++  return false;
++}
 diff --git a/packages/playwright-core/types/types.d.ts b/packages/playwright-core/types/types.d.ts
 index 5d89ffc88..978a83229 100644
 --- a/packages/playwright-core/types/types.d.ts
@@ -2135,7 +2396,7 @@ index 5d89ffc88..978a83229 100644
  export {};
  
 diff --git a/packages/protocol/spec/browserContext.yml b/packages/protocol/spec/browserContext.yml
-index 306f757a9..9459edf4e 100644
+index 306f757a9..cd87e9bb3 100644
 --- a/packages/protocol/spec/browserContext.yml
 +++ b/packages/protocol/spec/browserContext.yml
 @@ -252,6 +252,14 @@ BrowserContext:
@@ -2153,6 +2414,18 @@ index 306f757a9..9459edf4e 100644
      createTempFiles:
        internal: true
        parameters:
+@@ -441,3 +449,11 @@ BrowserContext:
+         data: json
+         page: Page
+         code: string
++        # Playwriter: alias of the page in the generated code and the frames of the action selector.
++        frame:
++          type: object?
++          properties:
++            pageAlias: string?
++            framePath:
++              type: array
++              items: string
 diff --git a/packages/protocol/spec/frame.yml b/packages/protocol/spec/frame.yml
 index d936a765f..353dcf05c 100644
 --- a/packages/protocol/spec/frame.yml
@@ -2223,7 +2496,7 @@ index be58094eb..01048b4e4 100644
        parameters:
          worker: Worker
 diff --git a/packages/protocol/src/validator.ts b/packages/protocol/src/validator.ts
-index 4b7dbdbbf..db444a17c 100644
+index 4b7dbdbbf..2a4100529 100644
 --- a/packages/protocol/src/validator.ts
 +++ b/packages/protocol/src/validator.ts
 @@ -205,6 +205,7 @@ scheme.AndroidDeviceLaunchBrowserParams = tObject({
@@ -2258,7 +2531,18 @@ index 4b7dbdbbf..db444a17c 100644
    }),
  });
  scheme.BrowserContextBindingCallEvent = tObject({
-@@ -912,6 +916,13 @@ scheme.BrowserContextNewCDPSessionParams = tObject({
+@@ -766,6 +770,10 @@ scheme.BrowserContextRecorderEventEvent = tObject({
+   data: tAny,
+   page: tChannel(['Page']),
+   code: tString,
++  frame: tOptional(tObject({
++    pageAlias: tOptional(tString),
++    framePath: tArray(tString),
++  })),
+ });
+ scheme.BrowserContextAddCookiesParams = tObject({
+   cookies: tArray(tType('SetNetworkCookie')),
+@@ -912,6 +920,13 @@ scheme.BrowserContextNewCDPSessionParams = tObject({
  scheme.BrowserContextNewCDPSessionResult = tObject({
    session: tChannel(['CDPSession']),
  });
@@ -2272,7 +2556,7 @@ index 4b7dbdbbf..db444a17c 100644
  scheme.BrowserContextCreateTempFilesParams = tObject({
    rootDirName: tOptional(tString),
    items: tArray(tObject({
-@@ -1102,6 +1113,7 @@ scheme.BrowserTypeLaunchPersistentContextParams = tObject({
+@@ -1102,6 +1117,7 @@ scheme.BrowserTypeLaunchPersistentContextParams = tObject({
    serviceWorkers: tOptional(tEnum(['allow', 'block'])),
    selectorEngines: tOptional(tArray(tType('SelectorEngine'))),
    testIdAttributeName: tOptional(tString),
@@ -2280,7 +2564,7 @@ index 4b7dbdbbf..db444a17c 100644
    userDataDir: tString,
    slowMo: tOptional(tFloat),
  });
-@@ -1248,6 +1260,7 @@ scheme.ElectronApplicationUpdateSubscriptionResult = tOptional(tObject({}));
+@@ -1248,6 +1264,7 @@ scheme.ElectronApplicationUpdateSubscriptionResult = tOptional(tObject({}));
  scheme.FrameInitializer = tObject({
    url: tString,
    name: tString,
@@ -2288,7 +2572,7 @@ index 4b7dbdbbf..db444a17c 100644
    parentFrame: tOptional(tChannel(['Frame'])),
    loadStates: tArray(tType('LifecycleEvent')),
  });
-@@ -1278,6 +1291,7 @@ scheme.FrameEvalOnSelectorAllParams = tObject({
+@@ -1278,6 +1295,7 @@ scheme.FrameEvalOnSelectorAllParams = tObject({
    expression: tString,
    isFunction: tOptional(tBoolean),
    arg: tType('SerializedArgument'),
@@ -2296,7 +2580,7 @@ index 4b7dbdbbf..db444a17c 100644
  });
  scheme.FrameEvalOnSelectorAllResult = tObject({
    value: tType('SerializedValue'),
-@@ -1403,6 +1417,7 @@ scheme.FrameEvaluateExpressionParams = tObject({
+@@ -1403,6 +1421,7 @@ scheme.FrameEvaluateExpressionParams = tObject({
    expression: tString,
    isFunction: tOptional(tBoolean),
    arg: tType('SerializedArgument'),
@@ -2304,7 +2588,7 @@ index 4b7dbdbbf..db444a17c 100644
  });
  scheme.FrameEvaluateExpressionResult = tObject({
    value: tType('SerializedValue'),
-@@ -1411,6 +1426,7 @@ scheme.FrameEvaluateExpressionHandleParams = tObject({
+@@ -1411,6 +1430,7 @@ scheme.FrameEvaluateExpressionHandleParams = tObject({
    expression: tString,
    isFunction: tOptional(tBoolean),
    arg: tType('SerializedArgument'),
@@ -2312,7 +2596,7 @@ index 4b7dbdbbf..db444a17c 100644
  });
  scheme.FrameEvaluateExpressionHandleResult = tObject({
    handle: tChannel(['ElementHandle', 'JSHandle']),
-@@ -1714,6 +1730,7 @@ scheme.JSHandleEvaluateExpressionParams = tObject({
+@@ -1714,6 +1734,7 @@ scheme.JSHandleEvaluateExpressionParams = tObject({
    expression: tString,
    isFunction: tOptional(tBoolean),
    arg: tType('SerializedArgument'),
@@ -2320,7 +2604,7 @@ index 4b7dbdbbf..db444a17c 100644
  });
  scheme.ElementHandleEvaluateExpressionParams = tType('JSHandleEvaluateExpressionParams');
  scheme.JSHandleEvaluateExpressionResult = tObject({
-@@ -1724,6 +1741,7 @@ scheme.JSHandleEvaluateExpressionHandleParams = tObject({
+@@ -1724,6 +1745,7 @@ scheme.JSHandleEvaluateExpressionHandleParams = tObject({
    expression: tString,
    isFunction: tOptional(tBoolean),
    arg: tType('SerializedArgument'),
@@ -2328,7 +2612,7 @@ index 4b7dbdbbf..db444a17c 100644
  });
  scheme.ElementHandleEvaluateExpressionHandleParams = tType('JSHandleEvaluateExpressionHandleParams');
  scheme.JSHandleEvaluateExpressionHandleResult = tObject({
-@@ -2154,6 +2172,7 @@ scheme.RouteContinueParams = tObject({
+@@ -2154,6 +2176,7 @@ scheme.RouteContinueParams = tObject({
    headers: tOptional(tArray(tType('NameValue'))),
    postData: tOptional(tBinary),
    isFallback: tBoolean,
@@ -2336,7 +2620,7 @@ index 4b7dbdbbf..db444a17c 100644
  });
  scheme.RouteContinueResult = tOptional(tObject({}));
  scheme.RouteFulfillParams = tObject({
-@@ -2297,6 +2316,8 @@ scheme.PageInitializer = tObject({
+@@ -2297,6 +2320,8 @@ scheme.PageInitializer = tObject({
    isClosed: tBoolean,
    opener: tOptional(tChannel(['Page'])),
    video: tOptional(tChannel(['Artifact'])),
@@ -2345,7 +2629,7 @@ index 4b7dbdbbf..db444a17c 100644
  });
  scheme.PageBindingCallEvent = tObject({
    binding: tChannel(['BindingCall']),
-@@ -2343,6 +2364,13 @@ scheme.PageWebSocketRouteEvent = tObject({
+@@ -2343,6 +2368,13 @@ scheme.PageWebSocketRouteEvent = tObject({
  scheme.PageWebSocketEvent = tObject({
    webSocket: tChannel(['WebSocket']),
  });
@@ -2359,7 +2643,7 @@ index 4b7dbdbbf..db444a17c 100644
  scheme.PageWorkerEvent = tObject({
    worker: tChannel(['Worker']),
  });
-@@ -2741,6 +2769,14 @@ scheme.PageWebStorageClearParams = tObject({
+@@ -2741,6 +2773,14 @@ scheme.PageWebStorageClearParams = tObject({
    kind: tEnum(['local', 'session']),
  });
  scheme.PageWebStorageClearResult = tOptional(tObject({}));
@@ -2374,7 +2658,7 @@ index 4b7dbdbbf..db444a17c 100644
  scheme.RootInitializer = tOptional(tObject({}));
  scheme.RootInitializeParams = tObject({
    sdkLanguage: tType('SDKLanguage'),
-@@ -3222,6 +3258,7 @@ scheme.WorkerEvaluateExpressionParams = tObject({
+@@ -3222,6 +3262,7 @@ scheme.WorkerEvaluateExpressionParams = tObject({
    expression: tString,
    isFunction: tOptional(tBoolean),
    arg: tType('SerializedArgument'),
@@ -2382,7 +2666,7 @@ index 4b7dbdbbf..db444a17c 100644
  });
  scheme.WorkerEvaluateExpressionResult = tObject({
    value: tType('SerializedValue'),
-@@ -3230,6 +3267,7 @@ scheme.WorkerEvaluateExpressionHandleParams = tObject({
+@@ -3230,6 +3271,7 @@ scheme.WorkerEvaluateExpressionHandleParams = tObject({
    expression: tString,
    isFunction: tOptional(tBoolean),
    arg: tType('SerializedArgument'),

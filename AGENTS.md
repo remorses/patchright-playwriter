@@ -126,5 +126,7 @@ git apply --reject /tmp/new-playwriter-changes.patch
 - binding calls are answered only by the client that exposed the binding (shared tabs)
 - contexts replayed by a `Runtime.enable` from another client or from `getLatestLogs` keep their `main`/`utility` registration (otherwise exposed functions fail with "Assertion error")
 - API-mode recorder: no overlay, no highlight loop, no full-page ARIA walk per action, focused-input selector cache, `setInputFiles`, one PollingRecorder per document, 1 s bound in `extendInjectedScript`
+- `recorderEvent` carries `frame: { pageAlias, framePath }`; the api recorder reports actions live (no 500 ms buffer) and merges double clicks as `actionUpdated`
+- `onMouseAction` is awaited only when set, so a plain dblclick keeps upstream event order
 
-Server-side recorder fixes from the playwriter fork (re-enable mode restore, one ProgrammaticRecorderApp per context) are not ported: Playwright 1.64 replaced `_enableRecorder`/`_disableRecorder` with per-connection `_startRecording`/`_stopRecording`, which covers both.
+The playwriter fork (`remorses/playwright`, branch `playwriter`) is also on Playwright 1.64.1, so new fork commits apply here with `git apply -3` from `git format-patch`.
