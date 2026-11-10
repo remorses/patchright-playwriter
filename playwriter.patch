@@ -1903,7 +1903,7 @@ index cb86049d1..67b560d3d 100644
        gcBucket,
      );
 diff --git a/packages/playwright-core/src/server/dispatchers/pageDispatcher.ts b/packages/playwright-core/src/server/dispatchers/pageDispatcher.ts
-index 906926481..f0dfc1e92 100644
+index 906926481..3da54df2d 100644
 --- a/packages/playwright-core/src/server/dispatchers/pageDispatcher.ts
 +++ b/packages/playwright-core/src/server/dispatchers/pageDispatcher.ts
 @@ -68,6 +68,10 @@ export class PageDispatcher
@@ -1934,7 +1934,17 @@ index 906926481..f0dfc1e92 100644
        this._dispatchEvent('close');
        this._dispose();
      });
-@@ -394,6 +401,35 @@ export class PageDispatcher
+@@ -150,6 +157,9 @@ export class PageDispatcher
+     this.addObjectListener(Page.Events.Worker, worker =>
+       this._dispatchEvent('worker', { worker: new WorkerDispatcher(this, worker) }),
+     );
++    // Reconnecting over CDP can attach workers before the page dispatcher exists.
++    for (const worker of page.workers())
++      this._dispatchEvent('worker', { worker: new WorkerDispatcher(this, worker) });
+     // Ensure client knows about all frames.
+     const frames = page.frameManager.frames();
+     for (let i = 1; i < frames.length; i++) this._onFrameAttached(frames[i]);
+@@ -394,6 +404,35 @@ export class PageDispatcher
      await this._page.mouse.apiWheel(progress, params.deltaX, params.deltaY);
    }
  
@@ -1970,7 +1980,7 @@ index 906926481..f0dfc1e92 100644
    async touchscreenTap(params: channels.PageTouchscreenTapParams, progress: Progress): Promise<void> {
      await this._page.touchscreen.apiTap(progress, params.x, params.y);
    }
-@@ -586,7 +622,19 @@ export class PageDispatcher
+@@ -586,7 +625,19 @@ export class PageDispatcher
      this._dispatchEvent('frameDetached', { frame: FrameDispatcher.from(this.parentScope(), frame) });
    }
  
@@ -2143,7 +2153,7 @@ index a9aa05b3f..b2c94db5c 100644
  
  export interface Instrumentation {
 diff --git a/packages/playwright-core/src/server/page.ts b/packages/playwright-core/src/server/page.ts
-index 3d1d62714..480aa4ead 100644
+index 3d1d62714..7ae4c5cac 100644
 --- a/packages/playwright-core/src/server/page.ts
 +++ b/packages/playwright-core/src/server/page.ts
 @@ -127,6 +127,14 @@ export interface PageDelegate {
@@ -2201,7 +2211,18 @@ index 3d1d62714..480aa4ead 100644
        reducedMotion:
          this._emulatedMedia.reducedMotion !== undefined
            ? this._emulatedMedia.reducedMotion
-@@ -1270,7 +1292,10 @@ export class PageBinding extends DisposableObject {
+@@ -913,6 +935,10 @@ export class Page extends SdkObject<PageEventMap> {
+     return this._lifecycle !== 'open';
+   }
+
++  workers(): Worker[] {
++    return [...this._workers.values()];
++  }
++
+   addWorker(workerId: string, worker: Worker) {
+     this._workers.set(workerId, worker);
+     this.emit(Page.Events.Worker, worker);
+@@ -1270,7 +1296,10 @@ export class PageBinding extends DisposableObject {
      try {
        assert(context.world);
        const binding = page.getBinding(name);
