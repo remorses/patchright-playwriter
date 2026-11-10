@@ -124,6 +124,7 @@ git apply --reject /tmp/new-playwriter-changes.patch
 - colorScheme defaults to `no-override` for connectOverCDP
 - `browserType.runWithAbortSignal(signal, fn)`: built on Playwright's native per-call `signal` (zone slot `abortSignal`)
 - binding calls are answered only by the client that exposed the binding (shared tabs)
+- contexts replayed by a `Runtime.enable` from another client or from `getLatestLogs` keep their `main`/`utility` registration (otherwise exposed functions fail with "Assertion error")
 - API-mode recorder: no overlay, no highlight loop, no full-page ARIA walk per action, focused-input selector cache, `setInputFiles`, one PollingRecorder per document, 1 s bound in `extendInjectedScript`
 
 Server-side recorder fixes from the playwriter fork (re-enable mode restore, one ProgrammaticRecorderApp per context) are not ported: Playwright 1.64 replaced `_enableRecorder`/`_disableRecorder` with per-connection `_startRecording`/`_stopRecording`, which covers both.

@@ -1605,6 +1605,21 @@ index bdf9ab80d..a06a27fe4 100644
 +
 +  private static _counter = 0;
 +}
+diff --git a/packages/playwright-core/src/server/chromium/crPage.ts b/packages/playwright-core/src/server/chromium/crPage.ts
+index 6a310e5ee..eea14aa99 100644
+--- a/packages/playwright-core/src/server/chromium/crPage.ts
++++ b/packages/playwright-core/src/server/chromium/crPage.ts
+@@ -882,6 +882,10 @@ class FrameSession {
+   }
+ 
+   _onExecutionContextCreated(contextPayload: Protocol.Runtime.ExecutionContextDescription) {
++    // Runtime.enable from another playwriter client or from getLatestLogs replays contexts that
++    // Patchright already registered as 'main' or 'utility'. Re-registering would replace them with
++    // world-less contexts, and binding calls from them fail with "Assertion error".
++    if (this._contextIdToContext.get(contextPayload.id)?.world) return;
+     for (const name of this._exposedBindingNames)
+       this._client._sendMayFail('Runtime.addBinding', { name: name, executionContextId: contextPayload.id });
+ 
 diff --git a/packages/playwright-core/src/server/dialog.ts b/packages/playwright-core/src/server/dialog.ts
 index 134658119..44edd4785 100644
 --- a/packages/playwright-core/src/server/dialog.ts
