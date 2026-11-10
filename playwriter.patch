@@ -1060,7 +1060,7 @@ index 425c87d6f..0954ed9ba 100644
        throw new AbortError(undefined, { cause: signal.reason });
  
 diff --git a/packages/playwright-core/src/client/frame.ts b/packages/playwright-core/src/client/frame.ts
-index d683ca509..9e321f8bb 100644
+index d683ca509..d10e90bff 100644
 --- a/packages/playwright-core/src/client/frame.ts
 +++ b/packages/playwright-core/src/client/frame.ts
 @@ -87,6 +87,7 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
@@ -1090,8 +1090,57 @@ index d683ca509..9e321f8bb 100644
    _timeout(options?: TimeoutOptions): channels.TimeoutOptions {
      const timeoutSettings = this._page?._timeoutSettings || new TimeoutSettings();
      return timeoutSettings.timeout(options || {});
+@@ -259,7 +265,7 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
+     pageFunction: structs.PageFunction<Arg, R>,
+     arg?: Arg,
+     options?: EvaluateOptions,
+-    isolatedContext: boolean = true,
++    isolatedContext: boolean = false,
+   ): Promise<structs.SmartHandle<R>> {
+     assertMaxArguments(arguments.length, 4);
+     assertEvaluateOptions(options);
+@@ -282,7 +288,7 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
+     pageFunction: structs.PageFunction<Arg, R>,
+     arg?: Arg,
+     options?: EvaluateOptions,
+-    isolatedContext: boolean = true,
++    isolatedContext: boolean = false,
+   ): Promise<R> {
+     assertMaxArguments(arguments.length, 4);
+     assertEvaluateOptions(options);
+@@ -365,7 +371,7 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
+     selector: string,
+     pageFunction: structs.PageFunctionOn<Element[], Arg, R>,
+     arg?: Arg,
+-    isolatedContext: boolean = true,
++    isolatedContext: boolean = false,
+   ): Promise<R> {
+     assertMaxArguments(arguments.length, 4);
+     const result = await this._channel.evalOnSelectorAll(
+diff --git a/packages/playwright-core/src/client/jsHandle.ts b/packages/playwright-core/src/client/jsHandle.ts
+index 1cedb3de4..1accd7acf 100644
+--- a/packages/playwright-core/src/client/jsHandle.ts
++++ b/packages/playwright-core/src/client/jsHandle.ts
+@@ -43,7 +43,7 @@ export class JSHandle<T = any> extends ChannelOwner<channels.JSHandleChannel> im
+     pageFunction: structs.PageFunctionOn<T, Arg, R>,
+     arg?: Arg,
+     options?: EvaluateOptions,
+-    isolatedContext: boolean = true,
++    isolatedContext: boolean = false,
+   ): Promise<R> {
+     assertEvaluateOptions(options);
+     const serializedArg = options?.exposeFunctions
+@@ -65,7 +65,7 @@ export class JSHandle<T = any> extends ChannelOwner<channels.JSHandleChannel> im
+     pageFunction: structs.PageFunctionOn<T, Arg, R>,
+     arg?: Arg,
+     options?: EvaluateOptions,
+-    isolatedContext: boolean = true,
++    isolatedContext: boolean = false,
+   ): Promise<structs.SmartHandle<R>> {
+     assertEvaluateOptions(options);
+     const serializedArg = options?.exposeFunctions
 diff --git a/packages/playwright-core/src/client/locator.ts b/packages/playwright-core/src/client/locator.ts
-index 0c541c688..9c98ac1f0 100644
+index 0c541c688..1346bffec 100644
 --- a/packages/playwright-core/src/client/locator.ts
 +++ b/packages/playwright-core/src/client/locator.ts
 @@ -124,6 +124,10 @@ export class Locator implements api.Locator {
@@ -1105,6 +1154,33 @@ index 0c541c688..9c98ac1f0 100644
    async boundingBox(options?: TimeoutOptions): Promise<Rect | null> {
      return await this._withElement(h => h.boundingBox(), {
        title: 'Bounding box',
+@@ -167,7 +171,7 @@ export class Locator implements api.Locator {
+     pageFunction: structs.PageFunctionOn<SVGElement | HTMLElement, Arg, R>,
+     arg?: Arg,
+     options?: TimeoutOptions & EvaluateOptions,
+-    isolatedContext: boolean = true,
++    isolatedContext: boolean = false,
+   ): Promise<R> {
+     return await this._withElement(h => h.evaluate(pageFunction, arg, options, isolatedContext), {
+       title: 'Evaluate',
+@@ -179,7 +183,7 @@ export class Locator implements api.Locator {
+   async evaluateAll<R, Arg>(
+     pageFunction: structs.PageFunctionOn<Element[], Arg, R>,
+     arg?: Arg,
+-    isolatedContext: boolean = true,
++    isolatedContext: boolean = false,
+   ): Promise<R> {
+     return await this._frame.$$eval(this._selector, pageFunction, arg, isolatedContext);
+   }
+@@ -188,7 +192,7 @@ export class Locator implements api.Locator {
+     pageFunction: structs.PageFunctionOn<any, Arg, R>,
+     arg?: Arg,
+     options?: TimeoutOptions & EvaluateOptions,
+-    isolatedContext: boolean = true,
++    isolatedContext: boolean = false,
+   ): Promise<structs.SmartHandle<R>> {
+     return await this._withElement(h => h.evaluateHandle(pageFunction, arg, options, isolatedContext), {
+       title: 'Evaluate',
 diff --git a/packages/playwright-core/src/client/network.ts b/packages/playwright-core/src/client/network.ts
 index 420149959..a63d7cada 100644
 --- a/packages/playwright-core/src/client/network.ts
@@ -1120,7 +1196,7 @@ index 420149959..a63d7cada 100644
      // (e.g. page.route()) rather than silently aborting requests later.
      if (typeof url === 'string') resolveGlobToRegexPattern(baseURL, url);
 diff --git a/packages/playwright-core/src/client/page.ts b/packages/playwright-core/src/client/page.ts
-index 240b80c78..fc1a5bfd7 100644
+index 240b80c78..19b9cb40b 100644
 --- a/packages/playwright-core/src/client/page.ts
 +++ b/packages/playwright-core/src/client/page.ts
 @@ -145,6 +145,10 @@ export class Page extends ChannelOwner<channels.PageChannel> implements api.Page
@@ -1193,6 +1269,24 @@ index 240b80c78..fc1a5bfd7 100644
    mainFrame(): Frame {
      return this._mainFrame;
    }
+@@ -383,7 +425,7 @@ export class Page extends ChannelOwner<channels.PageChannel> implements api.Page
+     pageFunction: structs.PageFunction<Arg, R>,
+     arg?: Arg,
+     options?: EvaluateOptions,
+-    isolatedContext: boolean = true,
++    isolatedContext: boolean = false,
+   ): Promise<structs.SmartHandle<R>> {
+     assertMaxArguments(arguments.length, 4);
+     return await this._mainFrame.evaluateHandle(pageFunction, arg, options, isolatedContext);
+@@ -649,7 +691,7 @@ export class Page extends ChannelOwner<channels.PageChannel> implements api.Page
+     pageFunction: structs.PageFunction<Arg, R>,
+     arg?: Arg,
+     options?: EvaluateOptions,
+-    isolatedContext: boolean = true,
++    isolatedContext: boolean = false,
+   ): Promise<R> {
+     assertMaxArguments(arguments.length, 4);
+     return await this._mainFrame.evaluate(pageFunction, arg, options, isolatedContext);
 @@ -1162,3 +1204,11 @@ export async function addInitScriptWithExposedFunctions(
      await initScriptDisposable.dispose();
    });
@@ -1220,6 +1314,28 @@ index d5a5706de..f1e2ffdcd 100644
    }
  
    static createForEvent(channelOwner: ChannelOwner, event: string) {
+diff --git a/packages/playwright-core/src/client/worker.ts b/packages/playwright-core/src/client/worker.ts
+index 1f3c41e53..2fc871280 100644
+--- a/packages/playwright-core/src/client/worker.ts
++++ b/packages/playwright-core/src/client/worker.ts
+@@ -73,7 +73,7 @@ export class Worker extends ChannelOwner<channels.WorkerChannel> implements api.
+   async evaluate<R, Arg>(
+     pageFunction: structs.PageFunction<Arg, R>,
+     arg?: Arg,
+-    isolatedContext: boolean = true,
++    isolatedContext: boolean = false,
+   ): Promise<R> {
+     assertMaxArguments(arguments.length, 3);
+     const result = await this._channel.evaluateExpression(
+@@ -91,7 +91,7 @@ export class Worker extends ChannelOwner<channels.WorkerChannel> implements api.
+   async evaluateHandle<R, Arg>(
+     pageFunction: structs.PageFunction<Arg, R>,
+     arg?: Arg,
+-    isolatedContext: boolean = true,
++    isolatedContext: boolean = false,
+   ): Promise<structs.SmartHandle<R>> {
+     assertMaxArguments(arguments.length, 3);
+     const result = await this._channel.evaluateExpressionHandle(
 diff --git a/packages/playwright-core/src/server/channels.d.ts b/packages/playwright-core/src/server/channels.d.ts
 index 8e61916cd..52dc91888 100644
 --- a/packages/playwright-core/src/server/channels.d.ts

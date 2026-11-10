@@ -114,6 +114,7 @@ git apply --reject /tmp/new-playwriter-changes.patch
 
 ## what playwriter.patch adds
 
+- `evaluate`, `evaluateHandle`, `evaluateAll`, `$$eval` default `isolatedContext` to `false`: the main world, like Playwright. Upstream patchright defaults to `true` ("less detection points", patchright#49). A main-world evaluate leaks nothing by itself; only page hooks on the APIs it touches see it. Pass `true` for the isolated world
 - `page.targetId()` / `page.sessionId()` / `frame.frameId()` — CDP identifiers
 - `context.getExistingCDPSession(page)` — reuse internal CDP session (critical for relay)
 - `page.onMouseAction` — callback before each mouse action (for ghost cursor)
