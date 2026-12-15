@@ -1,5 +1,5 @@
 diff --git a/docs/src/api/class-browsercontext.md b/docs/src/api/class-browsercontext.md
-index 1c36fc50b..8c0f0fd85 100644
+index 1c36fc50b..a6cb9905c 100644
 --- a/docs/src/api/class-browsercontext.md
 +++ b/docs/src/api/class-browsercontext.md
 @@ -1005,6 +1005,19 @@ The [origin] to grant permissions to, e.g. "https://example.com".
@@ -22,6 +22,20 @@ index 1c36fc50b..8c0f0fd85 100644
  ## async method: BrowserContext.newCDPSession
  * since: v1.11
  - returns: <[CDPSession]>
+@@ -1028,6 +1041,13 @@ named `page`, but it can be a `Page` or `Frame` type.
+ 
+ Creates a new page in the browser context.
+ 
++### option: BrowserContext.newPage.idleTimeoutMs
++* since: v1.64
++* langs: js
++- `idleTimeoutMs` <[int]>
++
++Playwriter only: the relay closes the tab once its session was idle for this many milliseconds (minimum 1000). A CLI session is idle while no execute runs, an SDK session while no process is connected. `handoff` on the page keeps it open.
++
+ ## method: BrowserContext.pages
+ * since: v1.8
+ - returns: <[Array]<[Page]>>
 diff --git a/docs/src/api/class-browsertype.md b/docs/src/api/class-browsertype.md
 index 02868443a..1e503b045 100644
 --- a/docs/src/api/class-browsertype.md
@@ -484,7 +498,7 @@ index e8b0ae8c3..3a0d2730d 100644
    ['Playwright.newRequest', { title: 'Create request context', }],
    ['DebugController.initialize', { internal: true, }],
 diff --git a/packages/playwright-client/types/types.d.ts b/packages/playwright-client/types/types.d.ts
-index 5d89ffc88..978a83229 100644
+index 5d89ffc88..b8c0b1c82 100644
 --- a/packages/playwright-client/types/types.d.ts
 +++ b/packages/playwright-client/types/types.d.ts
 @@ -4698,6 +4698,11 @@ export interface Page {
@@ -548,7 +562,36 @@ index 5d89ffc88..978a83229 100644
    /**
     * Grants specified permissions to the browser context. Only grants corresponding permissions to the given origin if
     * specified.
-@@ -16859,6 +16885,11 @@ export interface Locator {
+@@ -10385,8 +10411,16 @@ export interface BrowserContext {
+ 
+   /**
+    * Creates a new page in the browser context.
++   * @param options
+    */
+-  newPage(): Promise<Page>;
++  newPage(options?: {
++    /**
++     * Playwriter only: the relay closes the tab once its session was idle for this many milliseconds (minimum 1000). A
++     * CLI session is idle while no execute runs, an SDK session while no process is connected. `handoff` on the page
++     * keeps it open.
++     */
++    idleTimeoutMs?: number;
++  }): Promise<Page>;
+ 
+   /**
+    * Returns all open pages in the context.
+@@ -11299,8 +11333,8 @@ export interface Browser {
+    * This is a convenience API that should only be used for the single-page scenarios and short snippets. Production
+    * code and testing frameworks should explicitly create
+    * [browser.newContext([options])](https://playwright.dev/docs/api/class-browser#browser-new-context) followed by the
+-   * [browserContext.newPage()](https://playwright.dev/docs/api/class-browsercontext#browser-context-new-page) to
+-   * control their exact life times.
++   * [browserContext.newPage([options])](https://playwright.dev/docs/api/class-browsercontext#browser-context-new-page)
++   * to control their exact life times.
+    * @param options
+    */
+   newPage(options?: {
+@@ -16859,6 +16893,11 @@ export interface Locator {
      timeout?: number;
    }): Promise<Array<string>>;
  
@@ -560,7 +603,7 @@ index 5d89ffc88..978a83229 100644
    /**
     * This method waits for [actionability](https://playwright.dev/docs/actionability) checks, then focuses the element and selects all its
     * text content.
-@@ -17565,6 +17596,21 @@ export interface BrowserType<Unused = {}> {
+@@ -17565,6 +17604,21 @@ export interface BrowserType<Unused = {}> {
     * @param options
     */
    connect(options: ConnectOptions & { wsEndpoint?: string }): Promise<Browser>;
@@ -582,7 +625,7 @@ index 5d89ffc88..978a83229 100644
    /**
     * A path where Playwright expects to find a bundled browser executable.
     */
-@@ -19448,6 +19494,13 @@ export type AndroidKey =
+@@ -19448,6 +19502,13 @@ export type AndroidKey =
  export const _electron: Electron;
  export const _android: Android;
  
@@ -597,7 +640,7 @@ index 5d89ffc88..978a83229 100644
  export {};
  
 diff --git a/packages/playwright-core/package.json b/packages/playwright-core/package.json
-index d9a21b1c1..398555b32 100644
+index d9a21b1c1..e7b195098 100644
 --- a/packages/playwright-core/package.json
 +++ b/packages/playwright-core/package.json
 @@ -1,17 +1,17 @@
@@ -606,7 +649,7 @@ index d9a21b1c1..398555b32 100644
 -  "version": "1.64.1",
 -  "description": "A high-level API to automate web browsers",
 +  "name": "@playwriter/patchright-core",
-+  "version": "1.64.1-playwriter.1",
++  "version": "1.64.1-playwriter.2",
 +  "description": "Patchright (undetected Playwright) with Playwriter extensions",
    "repository": {
      "type": "git",
@@ -625,7 +668,7 @@ index d9a21b1c1..398555b32 100644
    "license": "Apache-2.0",
    "exports": {
 diff --git a/packages/playwright-core/src/client/browserContext.ts b/packages/playwright-core/src/client/browserContext.ts
-index 264fd7a59..1a941da10 100644
+index 264fd7a59..1ffae752c 100644
 --- a/packages/playwright-core/src/client/browserContext.ts
 +++ b/packages/playwright-core/src/client/browserContext.ts
 @@ -55,10 +55,13 @@ import type { URLMatch } from '@isomorphic/urlMatch';
@@ -663,6 +706,18 @@ index 264fd7a59..1a941da10 100644
      });
      this._closedPromise = new Promise(f => this.once(Events.BrowserContext.Close, f));
  
+@@ -303,9 +306,9 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
+     return this._closingStatus !== 'none';
+   }
+ 
+-  async newPage(): Promise<Page> {
++  async newPage(options: { idleTimeoutMs?: number } = {}): Promise<Page> {
+     if (this._ownerPage) throw new Error('Please use browser.newContext()');
+-    return Page.from((await this._channel.newPage({}, kNoTimeout)).page);
++    return Page.from((await this._channel.newPage({ idleTimeoutMs: options.idleTimeoutMs }, kNoTimeout)).page);
+   }
+ 
+   async cookies(urls?: string | string[]): Promise<network.NetworkCookie[]> {
 @@ -529,6 +532,13 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
      return CDPSession.from(result.session);
    }
@@ -746,7 +801,7 @@ index 079c4e36c..da01b19ec 100644
  
  function logApiCall(logger: Logger | undefined, message: string) {
 diff --git a/packages/playwright-core/src/client/channels.d.ts b/packages/playwright-core/src/client/channels.d.ts
-index dd93e916e..54cc4ffa6 100644
+index dd93e916e..216b4d15a 100644
 --- a/packages/playwright-core/src/client/channels.d.ts
 +++ b/packages/playwright-core/src/client/channels.d.ts
 @@ -437,6 +437,7 @@ export type AndroidDeviceLaunchBrowserParams = {
@@ -824,7 +879,22 @@ index dd93e916e..54cc4ffa6 100644
  };
  export type BrowserContextAddCookiesParams = {
    cookies: SetNetworkCookie[],
-@@ -1658,6 +1670,17 @@ export type BrowserContextNewCDPSessionOptions = {
+@@ -1495,8 +1507,12 @@ export type BrowserContextGrantPermissionsOptions = {
+   origin?: string,
+ };
+ export type BrowserContextGrantPermissionsResult = void;
+-export type BrowserContextNewPageParams = {};
+-export type BrowserContextNewPageOptions = {};
++export type BrowserContextNewPageParams = {
++  idleTimeoutMs?: number,
++};
++export type BrowserContextNewPageOptions = {
++  idleTimeoutMs?: number,
++};
+ export type BrowserContextNewPageResult = {
+   page: PageChannel,
+ };
+@@ -1658,6 +1674,17 @@ export type BrowserContextNewCDPSessionOptions = {
  export type BrowserContextNewCDPSessionResult = {
    session: CDPSessionChannel,
  };
@@ -842,7 +912,7 @@ index dd93e916e..54cc4ffa6 100644
  export type BrowserContextCreateTempFilesParams = {
    rootDirName?: string,
    items: {
-@@ -1948,6 +1971,7 @@ export type BrowserTypeLaunchPersistentContextParams = {
+@@ -1948,6 +1975,7 @@ export type BrowserTypeLaunchPersistentContextParams = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -850,7 +920,7 @@ index dd93e916e..54cc4ffa6 100644
    userDataDir: string,
    slowMo?: number,
  };
-@@ -2037,6 +2061,7 @@ export type BrowserTypeLaunchPersistentContextOptions = {
+@@ -2037,6 +2065,7 @@ export type BrowserTypeLaunchPersistentContextOptions = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -858,7 +928,7 @@ index dd93e916e..54cc4ffa6 100644
    slowMo?: number,
  };
  export type BrowserTypeLaunchPersistentContextResult = {
-@@ -2276,6 +2301,7 @@ export interface ElectronApplicationEvents {
+@@ -2276,6 +2305,7 @@ export interface ElectronApplicationEvents {
  export type FrameInitializer = {
    url: string,
    name: string,
@@ -866,7 +936,7 @@ index dd93e916e..54cc4ffa6 100644
    parentFrame?: FrameChannel,
    loadStates: LifecycleEvent[],
  };
-@@ -2369,9 +2395,11 @@ export type FrameEvalOnSelectorAllParams = {
+@@ -2369,9 +2399,11 @@ export type FrameEvalOnSelectorAllParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -878,7 +948,7 @@ index dd93e916e..54cc4ffa6 100644
  };
  export type FrameEvalOnSelectorAllResult = {
    value: SerializedValue,
-@@ -2582,9 +2610,11 @@ export type FrameEvaluateExpressionParams = {
+@@ -2582,9 +2614,11 @@ export type FrameEvaluateExpressionParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -890,7 +960,7 @@ index dd93e916e..54cc4ffa6 100644
  };
  export type FrameEvaluateExpressionResult = {
    value: SerializedValue,
-@@ -2593,9 +2623,11 @@ export type FrameEvaluateExpressionHandleParams = {
+@@ -2593,9 +2627,11 @@ export type FrameEvaluateExpressionHandleParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -902,7 +972,7 @@ index dd93e916e..54cc4ffa6 100644
  };
  export type FrameEvaluateExpressionHandleResult = {
    handle: JSHandleChannel,
-@@ -3065,9 +3097,11 @@ export type JSHandleEvaluateExpressionParams = {
+@@ -3065,9 +3101,11 @@ export type JSHandleEvaluateExpressionParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -914,7 +984,7 @@ index dd93e916e..54cc4ffa6 100644
  };
  export type JSHandleEvaluateExpressionResult = {
    value: SerializedValue,
-@@ -3076,9 +3110,11 @@ export type JSHandleEvaluateExpressionHandleParams = {
+@@ -3076,9 +3114,11 @@ export type JSHandleEvaluateExpressionHandleParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -926,7 +996,7 @@ index dd93e916e..54cc4ffa6 100644
  };
  export type JSHandleEvaluateExpressionHandleResult = {
    handle: JSHandleChannel,
-@@ -3751,12 +3787,14 @@ export type RouteContinueParams = {
+@@ -3751,12 +3791,14 @@ export type RouteContinueParams = {
    headers?: NameValue[],
    postData?: Binary,
    isFallback: boolean,
@@ -941,7 +1011,7 @@ index dd93e916e..54cc4ffa6 100644
  };
  export type RouteContinueResult = void;
  export type RouteFulfillParams = {
-@@ -3967,6 +4005,8 @@ export type PageInitializer = {
+@@ -3967,6 +4009,8 @@ export type PageInitializer = {
    isClosed: boolean,
    opener?: PageChannel,
    video?: ArtifactChannel,
@@ -950,7 +1020,7 @@ index dd93e916e..54cc4ffa6 100644
  };
  export interface PageEventTarget {
    on(event: 'bindingCall', callback: (params: PageBindingCallEvent) => void): this;
-@@ -3982,6 +4022,7 @@ export interface PageEventTarget {
+@@ -3982,6 +4026,7 @@ export interface PageEventTarget {
    on(event: 'screencastFrame', callback: (params: PageScreencastFrameEvent) => void): this;
    on(event: 'webSocketRoute', callback: (params: PageWebSocketRouteEvent) => void): this;
    on(event: 'webSocket', callback: (params: PageWebSocketEvent) => void): this;
@@ -958,7 +1028,7 @@ index dd93e916e..54cc4ffa6 100644
    on(event: 'worker', callback: (params: PageWorkerEvent) => void): this;
  }
  export interface PageChannel extends PageEventTarget, Channel {
-@@ -4045,6 +4086,8 @@ export interface PageChannel extends PageEventTarget, Channel {
+@@ -4045,6 +4090,8 @@ export interface PageChannel extends PageEventTarget, Channel {
    webStorageSetItem(params: PageWebStorageSetItemParams, options: TimeoutOptions): Promise<PageWebStorageSetItemResult>;
    webStorageRemoveItem(params: PageWebStorageRemoveItemParams, options: TimeoutOptions): Promise<PageWebStorageRemoveItemResult>;
    webStorageClear(params: PageWebStorageClearParams, options: TimeoutOptions): Promise<PageWebStorageClearResult>;
@@ -967,7 +1037,7 @@ index dd93e916e..54cc4ffa6 100644
  }
  export type PageBindingCallEvent = {
    binding: BindingCallChannel,
-@@ -4091,6 +4134,13 @@ export type PageWebSocketRouteEvent = {
+@@ -4091,6 +4138,13 @@ export type PageWebSocketRouteEvent = {
  export type PageWebSocketEvent = {
    webSocket: WebSocketChannel,
  };
@@ -981,7 +1051,7 @@ index dd93e916e..54cc4ffa6 100644
  export type PageWorkerEvent = {
    worker: WorkerChannel,
  };
-@@ -4717,6 +4767,20 @@ export type PageWebStorageClearOptions = {
+@@ -4717,6 +4771,20 @@ export type PageWebStorageClearOptions = {
  
  };
  export type PageWebStorageClearResult = void;
@@ -1002,7 +1072,7 @@ index dd93e916e..54cc4ffa6 100644
  
  export interface PageEvents {
    'bindingCall': PageBindingCallEvent;
-@@ -4732,6 +4796,7 @@ export interface PageEvents {
+@@ -4732,6 +4800,7 @@ export interface PageEvents {
    'screencastFrame': PageScreencastFrameEvent;
    'webSocketRoute': PageWebSocketRouteEvent;
    'webSocket': PageWebSocketEvent;
@@ -1010,7 +1080,7 @@ index dd93e916e..54cc4ffa6 100644
    'worker': PageWorkerEvent;
  }
  
-@@ -5336,9 +5401,11 @@ export type WorkerEvaluateExpressionParams = {
+@@ -5336,9 +5405,11 @@ export type WorkerEvaluateExpressionParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1022,7 +1092,7 @@ index dd93e916e..54cc4ffa6 100644
  };
  export type WorkerEvaluateExpressionResult = {
    value: SerializedValue,
-@@ -5347,9 +5414,11 @@ export type WorkerEvaluateExpressionHandleParams = {
+@@ -5347,9 +5418,11 @@ export type WorkerEvaluateExpressionHandleParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1336,8 +1406,45 @@ index 1f3c41e53..2fc871280 100644
    ): Promise<structs.SmartHandle<R>> {
      assertMaxArguments(arguments.length, 3);
      const result = await this._channel.evaluateExpressionHandle(
+diff --git a/packages/playwright-core/src/server/browserContext.ts b/packages/playwright-core/src/server/browserContext.ts
+index b05e4442f..be6003505 100644
+--- a/packages/playwright-core/src/server/browserContext.ts
++++ b/packages/playwright-core/src/server/browserContext.ts
+@@ -47,6 +47,9 @@ import type * as types from './types';
+ import type * as channels from './channels';
+ import type { HttpCredentials } from '@protocol/structs';
+ 
++// playwriter: forwarded to Target.createTarget for the relay
++export type NewPageOptions = { idleTimeoutMs?: number };
++
+ const BrowserContextEvent = {
+   Console: 'console',
+   Close: 'close',
+@@ -272,7 +275,7 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
+ 
+   // BrowserContext methods.
+   abstract possiblyUninitializedPages(): Page[];
+-  abstract doCreateNewPage(): Promise<Page>;
++  abstract doCreateNewPage(options?: NewPageOptions): Promise<Page>;
+   abstract addCookies(cookies: channels.SetNetworkCookie[]): Promise<void>;
+   abstract setGeolocation(geolocation?: types.Geolocation): Promise<void>;
+   abstract setUserAgent(userAgent: string | undefined): Promise<void>;
+@@ -572,11 +575,11 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
+     if (flushError) throw flushError;
+   }
+ 
+-  async newPage(progress: Progress, forStorageState?: boolean): Promise<Page> {
++  async newPage(progress: Progress, forStorageState?: boolean, options?: NewPageOptions): Promise<Page> {
+     let page: Page | undefined;
+     try {
+       this._creatingStorageStatePage = !!forStorageState;
+-      page = await progress.race(this.doCreateNewPage());
++      page = await progress.race(this.doCreateNewPage(options));
+       const pageOrError = await progress.race(page.waitForInitializedOrError());
+       if (pageOrError instanceof Page) {
+         if (pageOrError.isClosed()) throw new Error('Page has been closed.');
 diff --git a/packages/playwright-core/src/server/channels.d.ts b/packages/playwright-core/src/server/channels.d.ts
-index 8e61916cd..52dc91888 100644
+index 8e61916cd..6518a0db6 100644
 --- a/packages/playwright-core/src/server/channels.d.ts
 +++ b/packages/playwright-core/src/server/channels.d.ts
 @@ -438,6 +438,7 @@ export type AndroidDeviceLaunchBrowserParams = {
@@ -1415,7 +1522,22 @@ index 8e61916cd..52dc91888 100644
  };
  export type BrowserContextAddCookiesParams = {
    cookies: SetNetworkCookie[],
-@@ -1659,6 +1671,17 @@ export type BrowserContextNewCDPSessionOptions = {
+@@ -1496,8 +1508,12 @@ export type BrowserContextGrantPermissionsOptions = {
+   origin?: string,
+ };
+ export type BrowserContextGrantPermissionsResult = void;
+-export type BrowserContextNewPageParams = {};
+-export type BrowserContextNewPageOptions = {};
++export type BrowserContextNewPageParams = {
++  idleTimeoutMs?: number,
++};
++export type BrowserContextNewPageOptions = {
++  idleTimeoutMs?: number,
++};
+ export type BrowserContextNewPageResult = {
+   page: PageChannel,
+ };
+@@ -1659,6 +1675,17 @@ export type BrowserContextNewCDPSessionOptions = {
  export type BrowserContextNewCDPSessionResult = {
    session: CDPSessionChannel,
  };
@@ -1433,7 +1555,7 @@ index 8e61916cd..52dc91888 100644
  export type BrowserContextCreateTempFilesParams = {
    rootDirName?: string,
    items: {
-@@ -1949,6 +1972,7 @@ export type BrowserTypeLaunchPersistentContextParams = {
+@@ -1949,6 +1976,7 @@ export type BrowserTypeLaunchPersistentContextParams = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -1441,7 +1563,7 @@ index 8e61916cd..52dc91888 100644
    userDataDir: string,
    slowMo?: number,
  };
-@@ -2038,6 +2062,7 @@ export type BrowserTypeLaunchPersistentContextOptions = {
+@@ -2038,6 +2066,7 @@ export type BrowserTypeLaunchPersistentContextOptions = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -1449,7 +1571,7 @@ index 8e61916cd..52dc91888 100644
    slowMo?: number,
  };
  export type BrowserTypeLaunchPersistentContextResult = {
-@@ -2277,6 +2302,7 @@ export interface ElectronApplicationEvents {
+@@ -2277,6 +2306,7 @@ export interface ElectronApplicationEvents {
  export type FrameInitializer = {
    url: string,
    name: string,
@@ -1457,7 +1579,7 @@ index 8e61916cd..52dc91888 100644
    parentFrame?: FrameChannel,
    loadStates: LifecycleEvent[],
  };
-@@ -2370,9 +2396,11 @@ export type FrameEvalOnSelectorAllParams = {
+@@ -2370,9 +2400,11 @@ export type FrameEvalOnSelectorAllParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1469,7 +1591,7 @@ index 8e61916cd..52dc91888 100644
  };
  export type FrameEvalOnSelectorAllResult = {
    value: SerializedValue,
-@@ -2583,9 +2611,11 @@ export type FrameEvaluateExpressionParams = {
+@@ -2583,9 +2615,11 @@ export type FrameEvaluateExpressionParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1481,7 +1603,7 @@ index 8e61916cd..52dc91888 100644
  };
  export type FrameEvaluateExpressionResult = {
    value: SerializedValue,
-@@ -2594,9 +2624,11 @@ export type FrameEvaluateExpressionHandleParams = {
+@@ -2594,9 +2628,11 @@ export type FrameEvaluateExpressionHandleParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1493,7 +1615,7 @@ index 8e61916cd..52dc91888 100644
  };
  export type FrameEvaluateExpressionHandleResult = {
    handle: JSHandleChannel,
-@@ -3066,9 +3098,11 @@ export type JSHandleEvaluateExpressionParams = {
+@@ -3066,9 +3102,11 @@ export type JSHandleEvaluateExpressionParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1505,7 +1627,7 @@ index 8e61916cd..52dc91888 100644
  };
  export type JSHandleEvaluateExpressionResult = {
    value: SerializedValue,
-@@ -3077,9 +3111,11 @@ export type JSHandleEvaluateExpressionHandleParams = {
+@@ -3077,9 +3115,11 @@ export type JSHandleEvaluateExpressionHandleParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1517,7 +1639,7 @@ index 8e61916cd..52dc91888 100644
  };
  export type JSHandleEvaluateExpressionHandleResult = {
    handle: JSHandleChannel,
-@@ -3752,12 +3788,14 @@ export type RouteContinueParams = {
+@@ -3752,12 +3792,14 @@ export type RouteContinueParams = {
    headers?: NameValue[],
    postData?: Binary,
    isFallback: boolean,
@@ -1532,7 +1654,7 @@ index 8e61916cd..52dc91888 100644
  };
  export type RouteContinueResult = void;
  export type RouteFulfillParams = {
-@@ -3968,6 +4006,8 @@ export type PageInitializer = {
+@@ -3968,6 +4010,8 @@ export type PageInitializer = {
    isClosed: boolean,
    opener?: PageChannel,
    video?: ArtifactChannel,
@@ -1541,7 +1663,7 @@ index 8e61916cd..52dc91888 100644
  };
  export interface PageEventTarget {
    _dispatchEvent(event: 'bindingCall', params?: PageBindingCallEvent): void;
-@@ -3983,6 +4023,7 @@ export interface PageEventTarget {
+@@ -3983,6 +4027,7 @@ export interface PageEventTarget {
    _dispatchEvent(event: 'screencastFrame', params?: PageScreencastFrameEvent): void;
    _dispatchEvent(event: 'webSocketRoute', params?: PageWebSocketRouteEvent): void;
    _dispatchEvent(event: 'webSocket', params?: PageWebSocketEvent): void;
@@ -1549,7 +1671,7 @@ index 8e61916cd..52dc91888 100644
    _dispatchEvent(event: 'worker', params?: PageWorkerEvent): void;
  }
  export interface PageChannel extends PageEventTarget, Channel {
-@@ -4046,6 +4087,8 @@ export interface PageChannel extends PageEventTarget, Channel {
+@@ -4046,6 +4091,8 @@ export interface PageChannel extends PageEventTarget, Channel {
    webStorageSetItem(params: PageWebStorageSetItemParams, progress: Progress): Promise<PageWebStorageSetItemResult>;
    webStorageRemoveItem(params: PageWebStorageRemoveItemParams, progress: Progress): Promise<PageWebStorageRemoveItemResult>;
    webStorageClear(params: PageWebStorageClearParams, progress: Progress): Promise<PageWebStorageClearResult>;
@@ -1558,7 +1680,7 @@ index 8e61916cd..52dc91888 100644
  }
  export type PageBindingCallEvent = {
    binding: BindingCallChannel,
-@@ -4092,6 +4135,13 @@ export type PageWebSocketRouteEvent = {
+@@ -4092,6 +4139,13 @@ export type PageWebSocketRouteEvent = {
  export type PageWebSocketEvent = {
    webSocket: WebSocketChannel,
  };
@@ -1572,7 +1694,7 @@ index 8e61916cd..52dc91888 100644
  export type PageWorkerEvent = {
    worker: WorkerChannel,
  };
-@@ -4718,6 +4768,20 @@ export type PageWebStorageClearOptions = {
+@@ -4718,6 +4772,20 @@ export type PageWebStorageClearOptions = {
  
  };
  export type PageWebStorageClearResult = void;
@@ -1593,7 +1715,7 @@ index 8e61916cd..52dc91888 100644
  
  export interface PageEvents {
    'bindingCall': PageBindingCallEvent;
-@@ -4733,6 +4797,7 @@ export interface PageEvents {
+@@ -4733,6 +4801,7 @@ export interface PageEvents {
    'screencastFrame': PageScreencastFrameEvent;
    'webSocketRoute': PageWebSocketRouteEvent;
    'webSocket': PageWebSocketEvent;
@@ -1601,7 +1723,7 @@ index 8e61916cd..52dc91888 100644
    'worker': PageWorkerEvent;
  }
  
-@@ -5337,9 +5402,11 @@ export type WorkerEvaluateExpressionParams = {
+@@ -5337,9 +5406,11 @@ export type WorkerEvaluateExpressionParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1613,7 +1735,7 @@ index 8e61916cd..52dc91888 100644
  };
  export type WorkerEvaluateExpressionResult = {
    value: SerializedValue,
-@@ -5348,9 +5415,11 @@ export type WorkerEvaluateExpressionHandleParams = {
+@@ -5348,9 +5419,11 @@ export type WorkerEvaluateExpressionHandleParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1626,10 +1748,14 @@ index 8e61916cd..52dc91888 100644
  export type WorkerEvaluateExpressionHandleResult = {
    handle: JSHandleChannel,
 diff --git a/packages/playwright-core/src/server/chromium/crBrowser.ts b/packages/playwright-core/src/server/chromium/crBrowser.ts
-index ad5b02c60..6c1cda972 100644
+index ad5b02c60..202e34abe 100644
 --- a/packages/playwright-core/src/server/chromium/crBrowser.ts
 +++ b/packages/playwright-core/src/server/chromium/crBrowser.ts
-@@ -34,7 +34,8 @@ import type { InitScript } from '../page';
+@@ -31,10 +31,12 @@ import { saveProtocolStream } from './crProtocolHelper';
+ import { CRServiceWorker } from './crServiceWorker';
+ 
+ import type { InitScript } from '../page';
++import type { NewPageOptions } from '../browserContext';
  import type { ConnectionTransport } from '../transport';
  import type * as types from '../types';
  import type { HttpCredentials } from '@protocol/structs';
@@ -1639,7 +1765,25 @@ index ad5b02c60..6c1cda972 100644
  import type { CRDevTools } from './crDevTools';
  import type { Protocol } from './protocol';
  import type { BrowserOptions } from '../browser';
-@@ -635,6 +636,34 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
+@@ -376,11 +378,14 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
+     return this._crPages().map(crPage => crPage._page);
+   }
+ 
+-  override async doCreateNewPage(): Promise<Page> {
+-    const { targetId } = await this._browser._session.send('Target.createTarget', {
++  override async doCreateNewPage(options?: NewPageOptions): Promise<Page> {
++    // idleTimeoutMs is not CDP: the playwriter relay reads and removes it
++    const params: Protocol.Target.createTargetParameters & NewPageOptions = {
+       url: 'about:blank',
+       browserContextId: this._browserContextId,
+-    });
++      idleTimeoutMs: options?.idleTimeoutMs,
++    };
++    const { targetId } = await this._browser._session.send('Target.createTarget', params);
+     return this._browser._crPages.get(targetId)!._page;
+   }
+ 
+@@ -635,6 +640,34 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
      return rootSession.attachToTarget(targetId);
    }
  
@@ -1861,10 +2005,21 @@ index 134658119..44edd4785 100644
  }
  
 diff --git a/packages/playwright-core/src/server/dispatchers/browserContextDispatcher.ts b/packages/playwright-core/src/server/dispatchers/browserContextDispatcher.ts
-index aaac53316..d27e680f6 100644
+index aaac53316..db518c744 100644
 --- a/packages/playwright-core/src/server/dispatchers/browserContextDispatcher.ts
 +++ b/packages/playwright-core/src/server/dispatchers/browserContextDispatcher.ts
-@@ -409,8 +409,8 @@ export class BrowserContextDispatcher
+@@ -301,7 +301,9 @@ export class BrowserContextDispatcher
+     params: channels.BrowserContextNewPageParams,
+     progress: Progress,
+   ): Promise<channels.BrowserContextNewPageResult> {
+-    return { page: PageDispatcher.from(this, await this._context.newPage(progress)) };
++    return {
++      page: PageDispatcher.from(this, await this._context.newPage(progress, false, { idleTimeoutMs: params.idleTimeoutMs })),
++    };
+   }
+ 
+   async cookies(
+@@ -409,8 +411,8 @@ export class BrowserContextDispatcher
      if (this._recorderApp) throw new Error('Recording is already in progress.');
      // Recorder events only go to the connection that started the recording.
      this._recorderApp = await progress.race(
@@ -1875,7 +2030,7 @@ index aaac53316..d27e680f6 100644
        }),
      );
    }
-@@ -450,6 +450,14 @@ export class BrowserContextDispatcher
+@@ -450,6 +452,14 @@ export class BrowserContextDispatcher
      };
    }
  
@@ -2214,7 +2369,7 @@ index 3d1d62714..7ae4c5cac 100644
 @@ -913,6 +935,10 @@ export class Page extends SdkObject<PageEventMap> {
      return this._lifecycle !== 'open';
    }
-
+ 
 +  workers(): Worker[] {
 +    return [...this._workers.values()];
 +  }
@@ -2420,7 +2575,7 @@ index eb86831f2..b4e5000dc 100644
 +  return false;
 +}
 diff --git a/packages/playwright-core/types/types.d.ts b/packages/playwright-core/types/types.d.ts
-index 5d89ffc88..978a83229 100644
+index 5d89ffc88..b8c0b1c82 100644
 --- a/packages/playwright-core/types/types.d.ts
 +++ b/packages/playwright-core/types/types.d.ts
 @@ -4698,6 +4698,11 @@ export interface Page {
@@ -2484,7 +2639,36 @@ index 5d89ffc88..978a83229 100644
    /**
     * Grants specified permissions to the browser context. Only grants corresponding permissions to the given origin if
     * specified.
-@@ -16859,6 +16885,11 @@ export interface Locator {
+@@ -10385,8 +10411,16 @@ export interface BrowserContext {
+ 
+   /**
+    * Creates a new page in the browser context.
++   * @param options
+    */
+-  newPage(): Promise<Page>;
++  newPage(options?: {
++    /**
++     * Playwriter only: the relay closes the tab once its session was idle for this many milliseconds (minimum 1000). A
++     * CLI session is idle while no execute runs, an SDK session while no process is connected. `handoff` on the page
++     * keeps it open.
++     */
++    idleTimeoutMs?: number;
++  }): Promise<Page>;
+ 
+   /**
+    * Returns all open pages in the context.
+@@ -11299,8 +11333,8 @@ export interface Browser {
+    * This is a convenience API that should only be used for the single-page scenarios and short snippets. Production
+    * code and testing frameworks should explicitly create
+    * [browser.newContext([options])](https://playwright.dev/docs/api/class-browser#browser-new-context) followed by the
+-   * [browserContext.newPage()](https://playwright.dev/docs/api/class-browsercontext#browser-context-new-page) to
+-   * control their exact life times.
++   * [browserContext.newPage([options])](https://playwright.dev/docs/api/class-browsercontext#browser-context-new-page)
++   * to control their exact life times.
+    * @param options
+    */
+   newPage(options?: {
+@@ -16859,6 +16893,11 @@ export interface Locator {
      timeout?: number;
    }): Promise<Array<string>>;
  
@@ -2496,7 +2680,7 @@ index 5d89ffc88..978a83229 100644
    /**
     * This method waits for [actionability](https://playwright.dev/docs/actionability) checks, then focuses the element and selects all its
     * text content.
-@@ -17565,6 +17596,21 @@ export interface BrowserType<Unused = {}> {
+@@ -17565,6 +17604,21 @@ export interface BrowserType<Unused = {}> {
     * @param options
     */
    connect(options: ConnectOptions & { wsEndpoint?: string }): Promise<Browser>;
@@ -2518,7 +2702,7 @@ index 5d89ffc88..978a83229 100644
    /**
     * A path where Playwright expects to find a bundled browser executable.
     */
-@@ -19448,6 +19494,13 @@ export type AndroidKey =
+@@ -19448,6 +19502,13 @@ export type AndroidKey =
  export const _electron: Electron;
  export const _android: Android;
  
@@ -2533,10 +2717,20 @@ index 5d89ffc88..978a83229 100644
  export {};
  
 diff --git a/packages/protocol/spec/browserContext.yml b/packages/protocol/spec/browserContext.yml
-index 306f757a9..cd87e9bb3 100644
+index 306f757a9..2052df63d 100644
 --- a/packages/protocol/spec/browserContext.yml
 +++ b/packages/protocol/spec/browserContext.yml
-@@ -252,6 +252,14 @@ BrowserContext:
+@@ -99,6 +99,9 @@ BrowserContext:
+ 
+     newPage:
+       title: Create page
++      parameters:
++        # playwriter: the relay closes the tab after its session was idle this long
++        idleTimeoutMs: int?
+       returns:
+         page: Page
+ 
+@@ -252,6 +255,14 @@ BrowserContext:
        returns:
          session: CDPSession
  
@@ -2551,7 +2745,7 @@ index 306f757a9..cd87e9bb3 100644
      createTempFiles:
        internal: true
        parameters:
-@@ -441,3 +449,11 @@ BrowserContext:
+@@ -441,3 +452,11 @@ BrowserContext:
          data: json
          page: Page
          code: string
@@ -2633,7 +2827,7 @@ index be58094eb..01048b4e4 100644
        parameters:
          worker: Worker
 diff --git a/packages/protocol/src/validator.ts b/packages/protocol/src/validator.ts
-index 4b7dbdbbf..2a4100529 100644
+index 4b7dbdbbf..8200c3c53 100644
 --- a/packages/protocol/src/validator.ts
 +++ b/packages/protocol/src/validator.ts
 @@ -205,6 +205,7 @@ scheme.AndroidDeviceLaunchBrowserParams = tObject({
@@ -2679,7 +2873,18 @@ index 4b7dbdbbf..2a4100529 100644
  });
  scheme.BrowserContextAddCookiesParams = tObject({
    cookies: tArray(tType('SetNetworkCookie')),
-@@ -912,6 +920,13 @@ scheme.BrowserContextNewCDPSessionParams = tObject({
+@@ -813,7 +821,9 @@ scheme.BrowserContextGrantPermissionsParams = tObject({
+   origin: tOptional(tString),
+ });
+ scheme.BrowserContextGrantPermissionsResult = tOptional(tObject({}));
+-scheme.BrowserContextNewPageParams = tOptional(tObject({}));
++scheme.BrowserContextNewPageParams = tObject({
++  idleTimeoutMs: tOptional(tInt),
++});
+ scheme.BrowserContextNewPageResult = tObject({
+   page: tChannel(['Page']),
+ });
+@@ -912,6 +922,13 @@ scheme.BrowserContextNewCDPSessionParams = tObject({
  scheme.BrowserContextNewCDPSessionResult = tObject({
    session: tChannel(['CDPSession']),
  });
@@ -2693,7 +2898,7 @@ index 4b7dbdbbf..2a4100529 100644
  scheme.BrowserContextCreateTempFilesParams = tObject({
    rootDirName: tOptional(tString),
    items: tArray(tObject({
-@@ -1102,6 +1117,7 @@ scheme.BrowserTypeLaunchPersistentContextParams = tObject({
+@@ -1102,6 +1119,7 @@ scheme.BrowserTypeLaunchPersistentContextParams = tObject({
    serviceWorkers: tOptional(tEnum(['allow', 'block'])),
    selectorEngines: tOptional(tArray(tType('SelectorEngine'))),
    testIdAttributeName: tOptional(tString),
@@ -2701,7 +2906,7 @@ index 4b7dbdbbf..2a4100529 100644
    userDataDir: tString,
    slowMo: tOptional(tFloat),
  });
-@@ -1248,6 +1264,7 @@ scheme.ElectronApplicationUpdateSubscriptionResult = tOptional(tObject({}));
+@@ -1248,6 +1266,7 @@ scheme.ElectronApplicationUpdateSubscriptionResult = tOptional(tObject({}));
  scheme.FrameInitializer = tObject({
    url: tString,
    name: tString,
@@ -2709,7 +2914,7 @@ index 4b7dbdbbf..2a4100529 100644
    parentFrame: tOptional(tChannel(['Frame'])),
    loadStates: tArray(tType('LifecycleEvent')),
  });
-@@ -1278,6 +1295,7 @@ scheme.FrameEvalOnSelectorAllParams = tObject({
+@@ -1278,6 +1297,7 @@ scheme.FrameEvalOnSelectorAllParams = tObject({
    expression: tString,
    isFunction: tOptional(tBoolean),
    arg: tType('SerializedArgument'),
@@ -2717,7 +2922,7 @@ index 4b7dbdbbf..2a4100529 100644
  });
  scheme.FrameEvalOnSelectorAllResult = tObject({
    value: tType('SerializedValue'),
-@@ -1403,6 +1421,7 @@ scheme.FrameEvaluateExpressionParams = tObject({
+@@ -1403,6 +1423,7 @@ scheme.FrameEvaluateExpressionParams = tObject({
    expression: tString,
    isFunction: tOptional(tBoolean),
    arg: tType('SerializedArgument'),
@@ -2725,7 +2930,7 @@ index 4b7dbdbbf..2a4100529 100644
  });
  scheme.FrameEvaluateExpressionResult = tObject({
    value: tType('SerializedValue'),
-@@ -1411,6 +1430,7 @@ scheme.FrameEvaluateExpressionHandleParams = tObject({
+@@ -1411,6 +1432,7 @@ scheme.FrameEvaluateExpressionHandleParams = tObject({
    expression: tString,
    isFunction: tOptional(tBoolean),
    arg: tType('SerializedArgument'),
@@ -2733,7 +2938,7 @@ index 4b7dbdbbf..2a4100529 100644
  });
  scheme.FrameEvaluateExpressionHandleResult = tObject({
    handle: tChannel(['ElementHandle', 'JSHandle']),
-@@ -1714,6 +1734,7 @@ scheme.JSHandleEvaluateExpressionParams = tObject({
+@@ -1714,6 +1736,7 @@ scheme.JSHandleEvaluateExpressionParams = tObject({
    expression: tString,
    isFunction: tOptional(tBoolean),
    arg: tType('SerializedArgument'),
@@ -2741,7 +2946,7 @@ index 4b7dbdbbf..2a4100529 100644
  });
  scheme.ElementHandleEvaluateExpressionParams = tType('JSHandleEvaluateExpressionParams');
  scheme.JSHandleEvaluateExpressionResult = tObject({
-@@ -1724,6 +1745,7 @@ scheme.JSHandleEvaluateExpressionHandleParams = tObject({
+@@ -1724,6 +1747,7 @@ scheme.JSHandleEvaluateExpressionHandleParams = tObject({
    expression: tString,
    isFunction: tOptional(tBoolean),
    arg: tType('SerializedArgument'),
@@ -2749,7 +2954,7 @@ index 4b7dbdbbf..2a4100529 100644
  });
  scheme.ElementHandleEvaluateExpressionHandleParams = tType('JSHandleEvaluateExpressionHandleParams');
  scheme.JSHandleEvaluateExpressionHandleResult = tObject({
-@@ -2154,6 +2176,7 @@ scheme.RouteContinueParams = tObject({
+@@ -2154,6 +2178,7 @@ scheme.RouteContinueParams = tObject({
    headers: tOptional(tArray(tType('NameValue'))),
    postData: tOptional(tBinary),
    isFallback: tBoolean,
@@ -2757,7 +2962,7 @@ index 4b7dbdbbf..2a4100529 100644
  });
  scheme.RouteContinueResult = tOptional(tObject({}));
  scheme.RouteFulfillParams = tObject({
-@@ -2297,6 +2320,8 @@ scheme.PageInitializer = tObject({
+@@ -2297,6 +2322,8 @@ scheme.PageInitializer = tObject({
    isClosed: tBoolean,
    opener: tOptional(tChannel(['Page'])),
    video: tOptional(tChannel(['Artifact'])),
@@ -2766,7 +2971,7 @@ index 4b7dbdbbf..2a4100529 100644
  });
  scheme.PageBindingCallEvent = tObject({
    binding: tChannel(['BindingCall']),
-@@ -2343,6 +2368,13 @@ scheme.PageWebSocketRouteEvent = tObject({
+@@ -2343,6 +2370,13 @@ scheme.PageWebSocketRouteEvent = tObject({
  scheme.PageWebSocketEvent = tObject({
    webSocket: tChannel(['WebSocket']),
  });
@@ -2780,7 +2985,7 @@ index 4b7dbdbbf..2a4100529 100644
  scheme.PageWorkerEvent = tObject({
    worker: tChannel(['Worker']),
  });
-@@ -2741,6 +2773,14 @@ scheme.PageWebStorageClearParams = tObject({
+@@ -2741,6 +2775,14 @@ scheme.PageWebStorageClearParams = tObject({
    kind: tEnum(['local', 'session']),
  });
  scheme.PageWebStorageClearResult = tOptional(tObject({}));
@@ -2795,7 +3000,7 @@ index 4b7dbdbbf..2a4100529 100644
  scheme.RootInitializer = tOptional(tObject({}));
  scheme.RootInitializeParams = tObject({
    sdkLanguage: tType('SDKLanguage'),
-@@ -3222,6 +3262,7 @@ scheme.WorkerEvaluateExpressionParams = tObject({
+@@ -3222,6 +3264,7 @@ scheme.WorkerEvaluateExpressionParams = tObject({
    expression: tString,
    isFunction: tOptional(tBoolean),
    arg: tType('SerializedArgument'),
@@ -2803,7 +3008,7 @@ index 4b7dbdbbf..2a4100529 100644
  });
  scheme.WorkerEvaluateExpressionResult = tObject({
    value: tType('SerializedValue'),
-@@ -3230,6 +3271,7 @@ scheme.WorkerEvaluateExpressionHandleParams = tObject({
+@@ -3230,6 +3273,7 @@ scheme.WorkerEvaluateExpressionHandleParams = tObject({
    expression: tString,
    isFunction: tOptional(tBoolean),
    arg: tType('SerializedArgument'),
