@@ -3055,3 +3055,37 @@ index 7f802f637..7ef665f92 100644
 +
  // This is required to not export everything by default. See https://github.com/Microsoft/TypeScript/issues/19545#issuecomment-340490459
  export {};
+diff --git a/packages/playwright-core/src/server/chromium/chromium.ts b/packages/playwright-core/src/server/chromium/chromium.ts
+index 0a5a20980..2c80fe291 100644
+--- a/packages/playwright-core/src/server/chromium/chromium.ts
++++ b/packages/playwright-core/src/server/chromium/chromium.ts
+@@ -152,14 +152,7 @@ export class Chromium extends BrowserType {
+     },
+     onClose?: () => Promise<void>,
+   ) {
+-    let artifactsDir: string;
+     const tempDirectories: string[] = [];
+-    if (options.artifactsDir) {
+-      artifactsDir = options.artifactsDir;
+-    } else {
+-      artifactsDir = await progress.race(fs.promises.mkdtemp(ARTIFACTS_FOLDER));
+-      tempDirectories.push(artifactsDir);
+-    }
+     const doCleanup = async () => {
+       await removeFolders(tempDirectories);
+       const cb = onClose;
+@@ -173,6 +166,14 @@ export class Chromium extends BrowserType {
+     };
+ 
+     try {
++      // Inside the try so a failed or timed out mkdtemp still closes the transport.
++      let artifactsDir: string;
++      if (options.artifactsDir) {
++        artifactsDir = options.artifactsDir;
++      } else {
++        artifactsDir = await progress.race(fs.promises.mkdtemp(ARTIFACTS_FOLDER));
++        tempDirectories.push(artifactsDir);
++      }
+       const browserProcess: BrowserProcess = { close: doClose, kill: doClose };
+       const persistent: types.BrowserContextOptions = {
+         noDefaultViewport: true,
