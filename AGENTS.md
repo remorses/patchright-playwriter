@@ -29,7 +29,7 @@ cd playwright/packages/playwright-core
 npm publish --access=public
 ```
 
-The package name is `@playwriter/patchright-core`. Version follows the pattern `{playwright-version}-playwriter.{n}`, e.g. `1.64.1-playwriter.1`.
+The package name is `@playwriter/patchright-core`. Version follows the pattern `{playwright-version}-playwriter.{n}`, e.g. `1.66.1-playwriter.1`.
 
 Bump the version in `playwright/packages/playwright-core/package.json` before publishing. The rebuild script does NOT auto-bump; you set it manually or via the playwriter.patch.
 
@@ -114,7 +114,7 @@ git apply --reject /tmp/new-playwriter-changes.patch
 
 ## what playwriter.patch adds
 
-- `evaluate`, `evaluateHandle`, `evaluateAll`, `$$eval` default `isolatedContext` to `false`: the main world, like Playwright. Upstream patchright defaults to `true` ("less detection points", patchright#49). A main-world evaluate leaks nothing by itself; only page hooks on the APIs it touches see it. Pass `true` for the isolated world
+- every evaluate API (`evaluate`, `evaluateHandle`, `evaluateAll`, `$eval`, `$$eval`, `waitForFunction`, on page, frame, locator, handle and worker) defaults `isolatedContext` to `false`: the main world, like Playwright. Upstream patchright defaults to `true` ("less detection points", patchright#49). A main-world evaluate leaks nothing by itself; only page hooks on the APIs it touches see it. Pass `{ isolatedContext: true }` in the options for the isolated world. The option is typed in `utils/generate_types/overrides.d.ts`, because upstream adds it in `patchright_rebranding.ts`, which this build does not run
 - `page.targetId()` / `page.sessionId()` / `frame.frameId()` — CDP identifiers
 - `context.getExistingCDPSession(page)` — reuse internal CDP session (critical for relay)
 - `page.onMouseAction` — callback before each mouse action (for ghost cursor)
@@ -130,4 +130,6 @@ git apply --reject /tmp/new-playwriter-changes.patch
 - `recorderEvent` carries `frame: { pageAlias, framePath }`; the api recorder reports actions live (no 500 ms buffer) and merges double clicks as `actionUpdated`
 - `onMouseAction` is awaited only when set, so a plain dblclick keeps upstream event order
 
-The playwriter fork (`remorses/playwright`, branch `playwriter`) is also on Playwright 1.64.1, so new fork commits apply here with `git apply -3` from `git format-patch`.
+This package is on Playwright 1.66.1. The playwriter fork (`remorses/playwright`, branch `playwriter`) may be on an older version: new fork commits apply here with `git apply -3` from `git format-patch`, resolve conflicts by hand.
+
+The release workflows are upstream patchright's. In this fork they never apply playwriter.patch, never publish to npm and never open PRs; `patchright_release.yml` has no schedule and only runs on manual dispatch to check a new Playwright version.

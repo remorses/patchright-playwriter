@@ -3,7 +3,7 @@ set -euo pipefail
 IFS=$'\n\t'
 
 # Pinned, not the latest release: playwriter.patch only applies to the version it was made on.
-PLAYWRIGHT_VERSION="${PLAYWRIGHT_VERSION:-v1.64.1}"
+PLAYWRIGHT_VERSION="${PLAYWRIGHT_VERSION:-v1.66.1}"
 PLAYWRIGHT_VERSION="v${PLAYWRIGHT_VERSION#v}"
 echo "Using Playwright $PLAYWRIGHT_VERSION"
 

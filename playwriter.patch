@@ -1,8 +1,8 @@
 diff --git a/docs/src/api/class-browsercontext.md b/docs/src/api/class-browsercontext.md
-index 1c36fc50b..a6cb9905c 100644
+index 40bb416b4..f47a743c7 100644
 --- a/docs/src/api/class-browsercontext.md
 +++ b/docs/src/api/class-browsercontext.md
-@@ -1005,6 +1005,19 @@ The [origin] to grant permissions to, e.g. "https://example.com".
+@@ -1002,6 +1002,19 @@ The [origin] to grant permissions to, e.g. "https://example.com".
  
  Indicates that the browser context is in the process of closing or has already been closed.
  
@@ -22,9 +22,9 @@ index 1c36fc50b..a6cb9905c 100644
  ## async method: BrowserContext.newCDPSession
  * since: v1.11
  - returns: <[CDPSession]>
-@@ -1028,6 +1041,13 @@ named `page`, but it can be a `Page` or `Frame` type.
+@@ -1031,6 +1044,13 @@ Creates a new page in the browser context.
  
- Creates a new page in the browser context.
+ Whether to open the page in the background, without selecting it and bringing it to front. Defaults to `false`.
  
 +### option: BrowserContext.newPage.idleTimeoutMs
 +* since: v1.64
@@ -37,10 +37,10 @@ index 1c36fc50b..a6cb9905c 100644
  * since: v1.8
  - returns: <[Array]<[Page]>>
 diff --git a/docs/src/api/class-browsertype.md b/docs/src/api/class-browsertype.md
-index 02868443a..1e503b045 100644
+index c1ac60b7e..819c8800d 100644
 --- a/docs/src/api/class-browsertype.md
 +++ b/docs/src/api/class-browsertype.md
-@@ -445,3 +445,25 @@ use an unguessable token when using this option.
+@@ -508,3 +508,25 @@ is a part of the URL and is sent in plain text over `ws://`. See [`option: Brows
  - returns: <[string]>
  
  Returns browser name. For example: `'chromium'`, `'webkit'` or `'firefox'`.
@@ -67,7 +67,7 @@ index 02868443a..1e503b045 100644
 +
 +Function to run.
 diff --git a/docs/src/api/class-frame.md b/docs/src/api/class-frame.md
-index db24dd522..6fdfb16fe 100644
+index 10ac2bab3..639c084d4 100644
 --- a/docs/src/api/class-frame.md
 +++ b/docs/src/api/class-frame.md
 @@ -966,6 +966,13 @@ var contentFrame = await frameElement.ContentFrameAsync();
@@ -85,10 +85,10 @@ index db24dd522..6fdfb16fe 100644
  * since: v1.17
  - returns: <[FrameLocator]>
 diff --git a/docs/src/api/class-locator.md b/docs/src/api/class-locator.md
-index a6c731b4e..7c136d38b 100644
+index 6fc6307fd..9841b8ef2 100644
 --- a/docs/src/api/class-locator.md
 +++ b/docs/src/api/class-locator.md
-@@ -2439,6 +2439,13 @@ Returns the buffer with the captured screenshot.
+@@ -2463,6 +2463,13 @@ Returns the buffer with the captured screenshot.
  ### option: Locator.screenshot.style = %%-screenshot-option-style-%%
  * since: v1.41
  
@@ -103,10 +103,10 @@ index a6c731b4e..7c136d38b 100644
  * since: v1.14
  
 diff --git a/docs/src/api/class-page.md b/docs/src/api/class-page.md
-index 1a3d68401..fbb9f3490 100644
+index 07811e801..d597bc52d 100644
 --- a/docs/src/api/class-page.md
 +++ b/docs/src/api/class-page.md
-@@ -4708,6 +4708,27 @@ Optional handler function to route the request.
+@@ -4729,6 +4729,27 @@ Optional handler function to route the request.
  
  Optional handler function to route the request.
  
@@ -135,10 +135,10 @@ index 1a3d68401..fbb9f3490 100644
  * since: v1.8
  - returns: <[string]>
 diff --git a/packages/injected/src/injectedScript.ts b/packages/injected/src/injectedScript.ts
-index 64043ea4f..5afa7d6bf 100644
+index d1e237c62..6e7a397e1 100644
 --- a/packages/injected/src/injectedScript.ts
 +++ b/packages/injected/src/injectedScript.ts
-@@ -106,6 +106,7 @@ export class InjectedScript {
+@@ -167,6 +167,7 @@ export class InjectedScript {
    readonly window: Window & typeof globalThis;
    readonly document: Document;
    readonly consoleApi: ConsoleAPI;
@@ -146,7 +146,7 @@ index 64043ea4f..5afa7d6bf 100644
    private _lastAriaSnapshotForQuery: AriaSnapshot | undefined;
  
    // Recorder must use any external dependencies through InjectedScript.
-@@ -1020,7 +1021,26 @@ export class InjectedScript {
+@@ -1123,7 +1124,26 @@ export class InjectedScript {
      input.dispatchEvent(new Event('change', { bubbles: true }));
    }
  
@@ -168,7 +168,7 @@ index 64043ea4f..5afa7d6bf 100644
 +    }, 1000);
 +  }
 +
-   expectHitTarget(hitPoint: { x: number, y: number }, targetElement: Element) {
+   expectHitTarget(hitPoint: { x: number; y: number }, targetElement: Element) {
 +    this._markPlaywriterToolbarForAgent();
      const roots: (Document | ShadowRoot)[] = [];
  
@@ -451,7 +451,7 @@ index 9a2957ddb..8baddf4ff 100644
      this._lastActionAutoexpectSnapshot = this._captureAutoExpectSnapshot();
      if (!autoExpect || isAssertAction(action) || !this._lastActionAutoexpectSnapshot)
 diff --git a/packages/isomorphic/codegen/javascript.ts b/packages/isomorphic/codegen/javascript.ts
-index ca0fcb9f6..7704d9655 100644
+index 36b6accb8..8ca607045 100644
 --- a/packages/isomorphic/codegen/javascript.ts
 +++ b/packages/isomorphic/codegen/javascript.ts
 @@ -41,6 +41,10 @@ export class JavaScriptLanguageGenerator implements LanguageGenerator {
@@ -477,7 +477,7 @@ index 85bea0e8f..ba0c04e74 100644
 +  pageAlias?(pageGuid: string): string;
  }
 diff --git a/packages/isomorphic/protocolMetainfo.ts b/packages/isomorphic/protocolMetainfo.ts
-index e8b0ae8c3..3a0d2730d 100644
+index e601ff5c1..cddc79733 100644
 --- a/packages/isomorphic/protocolMetainfo.ts
 +++ b/packages/isomorphic/protocolMetainfo.ts
 @@ -102,6 +102,7 @@ export const methodMetainfo = new Map<string, MethodMetainfo>([
@@ -488,7 +488,7 @@ index e8b0ae8c3..3a0d2730d 100644
    ['BrowserContext.createTempFiles', { internal: true, }],
    ['BrowserContext.updateSubscription', { internal: true, }],
    ['BrowserContext.clockFastForward', { title: 'Fast forward clock "{ticksNumber|ticksString}"', }],
-@@ -313,6 +314,8 @@ export const methodMetainfo = new Map<string, MethodMetainfo>([
+@@ -312,6 +313,8 @@ export const methodMetainfo = new Map<string, MethodMetainfo>([
    ['Page.webStorageSetItem', { title: 'Set WebStorage item', group: 'configuration', }],
    ['Page.webStorageRemoveItem', { title: 'Remove WebStorage item', group: 'configuration', }],
    ['Page.webStorageClear', { title: 'Clear WebStorage', group: 'configuration', }],
@@ -498,10 +498,136 @@ index e8b0ae8c3..3a0d2730d 100644
    ['Playwright.newRequest', { title: 'Create request context', }],
    ['DebugController.initialize', { internal: true, }],
 diff --git a/packages/playwright-client/types/types.d.ts b/packages/playwright-client/types/types.d.ts
-index 5d89ffc88..b8c0b1c82 100644
+index da546a82b..bb0e9f0a4 100644
 --- a/packages/playwright-client/types/types.d.ts
 +++ b/packages/playwright-client/types/types.d.ts
-@@ -4698,6 +4698,11 @@ export interface Page {
+@@ -134,7 +134,7 @@ export interface Page {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-evaluate-option-expression).
+    * @param options
+    */
+-  evaluate<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean }): Promise<R>;
++  evaluate<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<R>;
+   /**
+    * Returns the value of the
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-evaluate-option-expression) invocation.
+@@ -187,7 +187,7 @@ export interface Page {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-evaluate-option-expression).
+    * @param options
+    */
+-  evaluate<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean }): Promise<R>;
++  evaluate<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<R>;
+ 
+   /**
+    * Returns the value of the
+@@ -235,7 +235,7 @@ export interface Page {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-evaluate-handle-option-expression).
+    * @param options
+    */
+-  evaluateHandle<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean }): Promise<SmartHandle<R>>;
++  evaluateHandle<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+   /**
+    * Returns the value of the
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-evaluate-handle-option-expression) invocation as a
+@@ -282,7 +282,7 @@ export interface Page {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-evaluate-handle-option-expression).
+    * @param options
+    */
+-  evaluateHandle<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean }): Promise<SmartHandle<R>>;
++  evaluateHandle<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+ 
+   /**
+    * Adds a script which would be evaluated in one of the following scenarios:
+@@ -400,7 +400,7 @@ export interface Page {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-eval-on-selector-option-expression).
+    * @param options
+    */
+-  $eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], Arg, R>, arg: Arg): Promise<R>;
++  $eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** This method does not wait for the element to pass actionability checks and therefore can lead to the flaky tests.
+    * Use
+@@ -433,7 +433,7 @@ export interface Page {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-eval-on-selector-option-expression).
+    * @param options
+    */
+-  $eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, Arg, R>, arg: Arg): Promise<R>;
++  $eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** This method does not wait for the element to pass actionability checks and therefore can lead to the flaky tests.
+    * Use
+@@ -466,7 +466,7 @@ export interface Page {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-eval-on-selector-option-expression).
+    * @param options
+    */
+-  $eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], void, R>, arg?: any): Promise<R>;
++  $eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** This method does not wait for the element to pass actionability checks and therefore can lead to the flaky tests.
+    * Use
+@@ -499,7 +499,7 @@ export interface Page {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-eval-on-selector-option-expression).
+    * @param options
+    */
+-  $eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, void, R>, arg?: any): Promise<R>;
++  $eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+ 
+   /**
+    * **NOTE** In most cases,
+@@ -530,7 +530,7 @@ export interface Page {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-eval-on-selector-all-option-expression).
+    */
+-  $$eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], Arg, R>, arg: Arg): Promise<R>;
++  $$eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** In most cases,
+    * [locator.evaluateAll(pageFunction[, arg])](https://playwright.dev/docs/api/class-locator#locator-evaluate-all),
+@@ -560,7 +560,7 @@ export interface Page {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-eval-on-selector-all-option-expression).
+    */
+-  $$eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], Arg, R>, arg: Arg): Promise<R>;
++  $$eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** In most cases,
+    * [locator.evaluateAll(pageFunction[, arg])](https://playwright.dev/docs/api/class-locator#locator-evaluate-all),
+@@ -590,7 +590,7 @@ export interface Page {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-eval-on-selector-all-option-expression).
+    */
+-  $$eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], void, R>, arg?: any): Promise<R>;
++  $$eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** In most cases,
+    * [locator.evaluateAll(pageFunction[, arg])](https://playwright.dev/docs/api/class-locator#locator-evaluate-all),
+@@ -620,7 +620,7 @@ export interface Page {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-eval-on-selector-all-option-expression).
+    */
+-  $$eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], void, R>, arg?: any): Promise<R>;
++  $$eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+ 
+   /**
+    * Returns when the
+@@ -660,7 +660,7 @@ export interface Page {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-wait-for-function-option-expression).
+    * @param options
+    */
+-  waitForFunction<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: PageWaitForFunctionOptions): Promise<SmartHandle<R>>;
++  waitForFunction<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: PageWaitForFunctionOptions & { isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+   /**
+    * Returns when the
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-wait-for-function-option-expression) returns a
+@@ -699,7 +699,7 @@ export interface Page {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-wait-for-function-option-expression).
+    * @param options
+    */
+-  waitForFunction<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: PageWaitForFunctionOptions): Promise<SmartHandle<R>>;
++  waitForFunction<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: PageWaitForFunctionOptions & { isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+ 
+   /**
+    * **NOTE** Use web assertions that assert visibility or a locator-based
+@@ -4703,6 +4703,11 @@ export interface Page {
      timeout?: number;
    }): Promise<Array<string>>;
  
@@ -513,7 +639,7 @@ index 5d89ffc88..b8c0b1c82 100644
    /**
     * **NOTE** Use locator-based
     * [locator.setChecked(checked[, options])](https://playwright.dev/docs/api/class-locator#locator-set-checked)
-@@ -5093,6 +5098,11 @@ export interface Page {
+@@ -5098,6 +5103,11 @@ export interface Page {
      trial?: boolean;
    }): Promise<void>;
  
@@ -525,7 +651,7 @@ index 5d89ffc88..b8c0b1c82 100644
    /**
     * **NOTE** Use locator-based
     * [locator.textContent([options])](https://playwright.dev/docs/api/class-locator#locator-text-content) instead. Read
-@@ -5860,6 +5870,11 @@ export interface Page {
+@@ -5869,6 +5879,11 @@ export interface Page {
  
    mouse: Mouse;
  
@@ -537,7 +663,133 @@ index 5d89ffc88..b8c0b1c82 100644
    /**
     * API testing helper associated with this page. This method returns the same instance as
     * [browserContext.request](https://playwright.dev/docs/api/class-browsercontext#browser-context-request) on the
-@@ -7380,6 +7395,11 @@ export interface Frame {
+@@ -6013,7 +6028,7 @@ export interface Frame {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-evaluate-option-expression).
+    * @param options
+    */
+-  evaluate<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean }): Promise<R>;
++  evaluate<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<R>;
+   /**
+    * Returns the return value of
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-evaluate-option-expression).
+@@ -6062,7 +6077,7 @@ export interface Frame {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-evaluate-option-expression).
+    * @param options
+    */
+-  evaluate<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean }): Promise<R>;
++  evaluate<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<R>;
+ 
+   /**
+    * Returns the return value of
+@@ -6112,7 +6127,7 @@ export interface Frame {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-evaluate-handle-option-expression).
+    * @param options
+    */
+-  evaluateHandle<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean }): Promise<SmartHandle<R>>;
++  evaluateHandle<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+   /**
+    * Returns the return value of
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-evaluate-handle-option-expression) as a
+@@ -6161,7 +6176,7 @@ export interface Frame {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-evaluate-handle-option-expression).
+    * @param options
+    */
+-  evaluateHandle<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean }): Promise<SmartHandle<R>>;
++  evaluateHandle<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+ 
+   /**
+    * **NOTE** Use locator-based [frame.locator(selector[, options])](https://playwright.dev/docs/api/class-frame#frame-locator)
+@@ -6255,7 +6270,7 @@ export interface Frame {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-eval-on-selector-option-expression).
+    * @param options
+    */
+-  $eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], Arg, R>, arg: Arg): Promise<R>;
++  $eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** This method does not wait for the element to pass the actionability checks and therefore can lead to the flaky
+    * tests. Use
+@@ -6288,7 +6303,7 @@ export interface Frame {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-eval-on-selector-option-expression).
+    * @param options
+    */
+-  $eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, Arg, R>, arg: Arg): Promise<R>;
++  $eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** This method does not wait for the element to pass the actionability checks and therefore can lead to the flaky
+    * tests. Use
+@@ -6321,7 +6336,7 @@ export interface Frame {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-eval-on-selector-option-expression).
+    * @param options
+    */
+-  $eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], void, R>, arg?: any): Promise<R>;
++  $eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** This method does not wait for the element to pass the actionability checks and therefore can lead to the flaky
+    * tests. Use
+@@ -6354,7 +6369,7 @@ export interface Frame {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-eval-on-selector-option-expression).
+    * @param options
+    */
+-  $eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, void, R>, arg?: any): Promise<R>;
++  $eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+ 
+   /**
+    * **NOTE** In most cases,
+@@ -6385,7 +6400,7 @@ export interface Frame {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-eval-on-selector-all-option-expression).
+    */
+-  $$eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], Arg, R>, arg: Arg): Promise<R>;
++  $$eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** In most cases,
+    * [locator.evaluateAll(pageFunction[, arg])](https://playwright.dev/docs/api/class-locator#locator-evaluate-all),
+@@ -6415,7 +6430,7 @@ export interface Frame {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-eval-on-selector-all-option-expression).
+    */
+-  $$eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], Arg, R>, arg: Arg): Promise<R>;
++  $$eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** In most cases,
+    * [locator.evaluateAll(pageFunction[, arg])](https://playwright.dev/docs/api/class-locator#locator-evaluate-all),
+@@ -6445,7 +6460,7 @@ export interface Frame {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-eval-on-selector-all-option-expression).
+    */
+-  $$eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], void, R>, arg?: any): Promise<R>;
++  $$eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** In most cases,
+    * [locator.evaluateAll(pageFunction[, arg])](https://playwright.dev/docs/api/class-locator#locator-evaluate-all),
+@@ -6475,7 +6490,7 @@ export interface Frame {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-eval-on-selector-all-option-expression).
+    */
+-  $$eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], void, R>, arg?: any): Promise<R>;
++  $$eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+ 
+   /**
+    * Returns when the
+@@ -6513,7 +6528,7 @@ export interface Frame {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-wait-for-function-option-expression).
+    * @param options
+    */
+-  waitForFunction<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: PageWaitForFunctionOptions): Promise<SmartHandle<R>>;
++  waitForFunction<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: PageWaitForFunctionOptions & { isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+   /**
+    * Returns when the
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-wait-for-function-option-expression) returns a
+@@ -6550,7 +6565,7 @@ export interface Frame {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-wait-for-function-option-expression).
+    * @param options
+    */
+-  waitForFunction<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: PageWaitForFunctionOptions): Promise<SmartHandle<R>>;
++  waitForFunction<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: PageWaitForFunctionOptions & { isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+ 
+   /**
+    * **NOTE** Use web assertions that assert visibility or a locator-based
+@@ -7390,6 +7405,11 @@ export interface Frame {
     */
    frameElement(): Promise<ElementHandle>;
  
@@ -549,7 +801,7 @@ index 5d89ffc88..b8c0b1c82 100644
    /**
     * When working with iframes, you can create a frame locator that will enter the iframe and allow selecting elements
     * in that iframe.
-@@ -10333,6 +10353,12 @@ export interface BrowserContext {
+@@ -10348,6 +10368,12 @@ export interface BrowserContext {
     */
    exposeFunction(name: string, callback: Function): Promise<Disposable>;
  
@@ -562,36 +814,201 @@ index 5d89ffc88..b8c0b1c82 100644
    /**
     * Grants specified permissions to the browser context. Only grants corresponding permissions to the given origin if
     * specified.
-@@ -10385,8 +10411,16 @@ export interface BrowserContext {
- 
-   /**
-    * Creates a new page in the browser context.
-+   * @param options
-    */
--  newPage(): Promise<Page>;
-+  newPage(options?: {
+@@ -10407,6 +10433,13 @@ export interface BrowserContext {
+      * Whether to open the page in the background, without selecting it and bringing it to front. Defaults to `false`.
+      */
+     background?: boolean;
++
 +    /**
 +     * Playwriter only: the relay closes the tab once its session was idle for this many milliseconds (minimum 1000). A
 +     * CLI session is idle while no execute runs, an SDK session while no process is connected. `handoff` on the page
 +     * keeps it open.
 +     */
 +    idleTimeoutMs?: number;
-+  }): Promise<Page>;
+   }): Promise<Page>;
  
    /**
-    * Returns all open pages in the context.
-@@ -11299,8 +11333,8 @@ export interface Browser {
-    * This is a convenience API that should only be used for the single-page scenarios and short snippets. Production
-    * code and testing frameworks should explicitly create
-    * [browser.newContext([options])](https://playwright.dev/docs/api/class-browser#browser-new-context) followed by the
--   * [browserContext.newPage()](https://playwright.dev/docs/api/class-browsercontext#browser-context-new-page) to
--   * control their exact life times.
-+   * [browserContext.newPage([options])](https://playwright.dev/docs/api/class-browsercontext#browser-context-new-page)
-+   * to control their exact life times.
+@@ -11987,7 +12020,7 @@ export interface Worker {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-worker#worker-evaluate-option-expression).
+    */
+-  evaluate<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg): Promise<R>;
++  evaluate<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * Returns the return value of
+    * [`pageFunction`](https://playwright.dev/docs/api/class-worker#worker-evaluate-option-expression).
+@@ -12008,7 +12041,7 @@ export interface Worker {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-worker#worker-evaluate-option-expression).
+    */
+-  evaluate<R>(pageFunction: PageFunction<void, R>, arg?: any): Promise<R>;
++  evaluate<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+ 
+   /**
+    * Returns the return value of
+@@ -12031,7 +12064,7 @@ export interface Worker {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-worker#worker-evaluate-handle-option-expression).
+    */
+-  evaluateHandle<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg): Promise<SmartHandle<R>>;
++  evaluateHandle<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+   /**
+    * Returns the return value of
+    * [`pageFunction`](https://playwright.dev/docs/api/class-worker#worker-evaluate-handle-option-expression) as a
+@@ -12053,7 +12086,7 @@ export interface Worker {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-worker#worker-evaluate-handle-option-expression).
+    */
+-  evaluateHandle<R>(pageFunction: PageFunction<void, R>, arg?: any): Promise<SmartHandle<R>>;
++  evaluateHandle<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+   /**
+    * Emitted when this dedicated [WebWorker](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API) is
+    * terminated.
+@@ -12175,7 +12208,7 @@ export interface JSHandle<T = any> {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-evaluate-option-expression).
     * @param options
     */
-   newPage(options?: {
-@@ -16859,6 +16893,11 @@ export interface Locator {
+-  evaluate<R, Arg, O extends T = T>(pageFunction: PageFunctionOn<O, Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean }): Promise<R>;
++  evaluate<R, Arg, O extends T = T>(pageFunction: PageFunctionOn<O, Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<R>;
+   /**
+    * Returns the return value of
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-evaluate-option-expression).
+@@ -12198,7 +12231,7 @@ export interface JSHandle<T = any> {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-evaluate-option-expression).
+    * @param options
+    */
+-  evaluate<R, O extends T = T>(pageFunction: PageFunctionOn<O, void, R>, arg?: any, options?: { exposeFunctions?: boolean }): Promise<R>;
++  evaluate<R, O extends T = T>(pageFunction: PageFunctionOn<O, void, R>, arg?: any, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<R>;
+ 
+   /**
+    * Returns the return value of
+@@ -12222,7 +12255,7 @@ export interface JSHandle<T = any> {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-evaluate-handle-option-expression).
+    * @param options
+    */
+-  evaluateHandle<R, Arg, O extends T = T>(pageFunction: PageFunctionOn<O, Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean }): Promise<SmartHandle<R>>;
++  evaluateHandle<R, Arg, O extends T = T>(pageFunction: PageFunctionOn<O, Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+   /**
+    * Returns the return value of
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-evaluate-handle-option-expression)
+@@ -12245,7 +12278,7 @@ export interface JSHandle<T = any> {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-evaluate-handle-option-expression).
+    * @param options
+    */
+-  evaluateHandle<R, O extends T = T>(pageFunction: PageFunctionOn<O, void, R>, arg?: any, options?: { exposeFunctions?: boolean }): Promise<SmartHandle<R>>;
++  evaluateHandle<R, O extends T = T>(pageFunction: PageFunctionOn<O, void, R>, arg?: any, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+ 
+   /**
+    * Returns a JSON representation of the object. If the object has a `toJSON` function, it **will not be called**.
+@@ -12590,7 +12623,7 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-eval-on-selector-option-expression).
+    */
+-  $eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], Arg, R>, arg: Arg): Promise<R>;
++  $eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** This method does not wait for the element to pass actionability checks and therefore can lead to the flaky tests.
+    * Use
+@@ -12624,7 +12657,7 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-eval-on-selector-option-expression).
+    */
+-  $eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, Arg, R>, arg: Arg): Promise<R>;
++  $eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** This method does not wait for the element to pass actionability checks and therefore can lead to the flaky tests.
+    * Use
+@@ -12658,7 +12691,7 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-eval-on-selector-option-expression).
+    */
+-  $eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], void, R>, arg?: any): Promise<R>;
++  $eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** This method does not wait for the element to pass actionability checks and therefore can lead to the flaky tests.
+    * Use
+@@ -12692,7 +12725,7 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-eval-on-selector-option-expression).
+    */
+-  $eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, void, R>, arg?: any): Promise<R>;
++  $eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+ 
+   /**
+    * **NOTE** In most cases,
+@@ -12734,7 +12767,7 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-eval-on-selector-all-option-expression).
+    */
+-  $$eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], Arg, R>, arg: Arg): Promise<R>;
++  $$eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** In most cases,
+    * [locator.evaluateAll(pageFunction[, arg])](https://playwright.dev/docs/api/class-locator#locator-evaluate-all),
+@@ -12775,7 +12808,7 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-eval-on-selector-all-option-expression).
+    */
+-  $$eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], Arg, R>, arg: Arg): Promise<R>;
++  $$eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** In most cases,
+    * [locator.evaluateAll(pageFunction[, arg])](https://playwright.dev/docs/api/class-locator#locator-evaluate-all),
+@@ -12816,7 +12849,7 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-eval-on-selector-all-option-expression).
+    */
+-  $$eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], void, R>, arg?: any): Promise<R>;
++  $$eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** In most cases,
+    * [locator.evaluateAll(pageFunction[, arg])](https://playwright.dev/docs/api/class-locator#locator-evaluate-all),
+@@ -12857,7 +12890,7 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-eval-on-selector-all-option-expression).
+    */
+-  $$eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], void, R>, arg?: any): Promise<R>;
++  $$eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+ 
+   /**
+    * **NOTE** Use web assertions that assert visibility or a locator-based
+@@ -14432,7 +14465,7 @@ export interface Locator {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-locator#locator-evaluate-option-expression).
+    * @param options
+    */
+-  evaluate<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, R>, arg?: Arg, options?: { timeout?: number, signal?: AbortSignal, exposeFunctions?: boolean }): Promise<R>;
++  evaluate<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, R>, arg?: Arg, options?: { timeout?: number, signal?: AbortSignal, exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<R>;
+   /**
+    * Execute JavaScript code in the page, taking the matching element as an argument, and return a
+    * [JSHandle](https://playwright.dev/docs/api/class-jshandle) with the result.
+@@ -14466,7 +14499,7 @@ export interface Locator {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-locator#locator-evaluate-handle-option-expression).
+    * @param options
+    */
+-  evaluateHandle<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, R>, arg?: Arg, options?: { timeout?: number, signal?: AbortSignal, exposeFunctions?: boolean }): Promise<SmartHandle<R>>;
++  evaluateHandle<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, R>, arg?: Arg, options?: { timeout?: number, signal?: AbortSignal, exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+   /**
+    * Execute JavaScript code in the page, taking all matching elements as an argument.
+    *
+@@ -14494,7 +14527,7 @@ export interface Locator {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-locator#locator-evaluate-all-option-expression).
+    */
+-  evaluateAll<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E[], Arg, R>, arg?: Arg): Promise<R>;
++  evaluateAll<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E[], Arg, R>, arg?: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * Returns when
+    * [`pageFunction`](https://playwright.dev/docs/api/class-locator#locator-wait-for-function-option-expression) returns
+@@ -14534,7 +14567,7 @@ export interface Locator {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-locator#locator-wait-for-function-option-expression).
+    * @param options
+    */
+-  waitForFunction<Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, any>, arg?: Arg, options?: { timeout?: number, signal?: AbortSignal }): Promise<void>;
++  waitForFunction<Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, any>, arg?: Arg, options?: { timeout?: number, signal?: AbortSignal, isolatedContext?: boolean }): Promise<void>;
+   /**
+    * **NOTE** Always prefer using [Locator](https://playwright.dev/docs/api/class-locator)s and web assertions over
+    * [ElementHandle](https://playwright.dev/docs/api/class-elementhandle)s because latter are inherently racy.
+@@ -16938,6 +16971,11 @@ export interface Locator {
      timeout?: number;
    }): Promise<Array<string>>;
  
@@ -603,7 +1020,7 @@ index 5d89ffc88..b8c0b1c82 100644
    /**
     * This method waits for [actionability](https://playwright.dev/docs/actionability) checks, then focuses the element and selects all its
     * text content.
-@@ -17565,6 +17604,21 @@ export interface BrowserType<Unused = {}> {
+@@ -17707,6 +17745,21 @@ export interface BrowserType<Unused = {}> {
     * @param options
     */
    connect(options: ConnectOptions & { wsEndpoint?: string }): Promise<Browser>;
@@ -625,7 +1042,7 @@ index 5d89ffc88..b8c0b1c82 100644
    /**
     * A path where Playwright expects to find a bundled browser executable.
     */
-@@ -19448,6 +19502,13 @@ export type AndroidKey =
+@@ -19654,6 +19707,13 @@ export type AndroidKey =
  export const _electron: Electron;
  export const _android: Android;
  
@@ -640,16 +1057,16 @@ index 5d89ffc88..b8c0b1c82 100644
  export {};
  
 diff --git a/packages/playwright-core/package.json b/packages/playwright-core/package.json
-index d9a21b1c1..e7b195098 100644
+index a7376e458..557340c2e 100644
 --- a/packages/playwright-core/package.json
 +++ b/packages/playwright-core/package.json
 @@ -1,17 +1,17 @@
  {
 -  "name": "playwright-core",
--  "version": "1.64.1",
+-  "version": "1.66.1",
 -  "description": "A high-level API to automate web browsers",
 +  "name": "@playwriter/patchright-core",
-+  "version": "1.64.1-playwriter.2",
++  "version": "1.66.1-playwriter.1",
 +  "description": "Patchright (undetected Playwright) with Playwriter extensions",
    "repository": {
      "type": "git",
@@ -668,7 +1085,7 @@ index d9a21b1c1..e7b195098 100644
    "license": "Apache-2.0",
    "exports": {
 diff --git a/packages/playwright-core/src/client/browserContext.ts b/packages/playwright-core/src/client/browserContext.ts
-index 264fd7a59..1ffae752c 100644
+index fe1e65654..f6f69391f 100644
 --- a/packages/playwright-core/src/client/browserContext.ts
 +++ b/packages/playwright-core/src/client/browserContext.ts
 @@ -55,10 +55,13 @@ import type { URLMatch } from '@isomorphic/urlMatch';
@@ -706,19 +1123,22 @@ index 264fd7a59..1ffae752c 100644
      });
      this._closedPromise = new Promise(f => this.once(Events.BrowserContext.Close, f));
  
-@@ -303,9 +306,9 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
+@@ -304,9 +307,12 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
      return this._closingStatus !== 'none';
    }
  
--  async newPage(): Promise<Page> {
-+  async newPage(options: { idleTimeoutMs?: number } = {}): Promise<Page> {
+-  async newPage(options: { background?: boolean } = {}): Promise<Page> {
++  async newPage(options: { background?: boolean; idleTimeoutMs?: number } = {}): Promise<Page> {
      if (this._ownerPage) throw new Error('Please use browser.newContext()');
--    return Page.from((await this._channel.newPage({}, kNoTimeout)).page);
-+    return Page.from((await this._channel.newPage({ idleTimeoutMs: options.idleTimeoutMs }, kNoTimeout)).page);
+-    return Page.from((await this._channel.newPage({ background: options.background }, kNoTimeout)).page);
++    return Page.from(
++      (await this._channel.newPage({ background: options.background, idleTimeoutMs: options.idleTimeoutMs }, kNoTimeout))
++        .page,
++    );
    }
  
    async cookies(urls?: string | string[]): Promise<network.NetworkCookie[]> {
-@@ -529,6 +532,13 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
+@@ -535,6 +541,13 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
      return CDPSession.from(result.session);
    }
  
@@ -733,7 +1153,7 @@ index 264fd7a59..1ffae752c 100644
      this._closingStatus = 'closed';
      this._browser?._contexts.delete(this);
 diff --git a/packages/playwright-core/src/client/browserType.ts b/packages/playwright-core/src/client/browserType.ts
-index 37c691c78..15ce6c411 100644
+index fa6a34b83..8b314dada 100644
 --- a/packages/playwright-core/src/client/browserType.ts
 +++ b/packages/playwright-core/src/client/browserType.ts
 @@ -17,6 +17,7 @@
@@ -742,8 +1162,8 @@ index 37c691c78..15ce6c411 100644
  import { assert } from '@isomorphic/assert';
 +import { currentZone } from '@utils/zones';
  import { headersObjectToArray } from '@isomorphic/headers';
+ import { jsonStringifyForceASCII } from '@utils/ascii';
  import { Browser } from './browser';
- import { BrowserContext, prepareBrowserContextParams } from './browserContext';
 @@ -63,6 +64,10 @@ export class BrowserType extends ChannelOwner<channels.BrowserTypeChannel> imple
      return this._initializer.name;
    }
@@ -752,11 +1172,11 @@ index 37c691c78..15ce6c411 100644
 +    return currentZone().with('abortSignal', signal).run(callback);
 +  }
 +
+   @apiCall()
    async launch(options: LaunchOptions = {}): Promise<Browser> {
      assert(!(options as any).userDataDir, 'userDataDir option is not supported in `browserType.launch`. Use `browserType.launchPersistentContext` instead');
-     assert(!(options as any).port, 'Cannot specify a port without launching as a server.');
 diff --git a/packages/playwright-core/src/client/channelOwner.ts b/packages/playwright-core/src/client/channelOwner.ts
-index 079c4e36c..da01b19ec 100644
+index ee9099b61..462ec6af4 100644
 --- a/packages/playwright-core/src/client/channelOwner.ts
 +++ b/packages/playwright-core/src/client/channelOwner.ts
 @@ -155,6 +155,15 @@ export abstract class ChannelOwner<T extends channels.Channel = channels.Channel
@@ -799,12 +1219,12 @@ index 079c4e36c..da01b19ec 100644
 +  }
  }
  
- function logApiCall(logger: Logger | undefined, message: string) {
+ export type ApiCallOptions = { title?: string, internal?: boolean };
 diff --git a/packages/playwright-core/src/client/channels.d.ts b/packages/playwright-core/src/client/channels.d.ts
-index dd93e916e..216b4d15a 100644
+index e8c306a33..f92477f2a 100644
 --- a/packages/playwright-core/src/client/channels.d.ts
 +++ b/packages/playwright-core/src/client/channels.d.ts
-@@ -437,6 +437,7 @@ export type AndroidDeviceLaunchBrowserParams = {
+@@ -438,6 +438,7 @@ export type AndroidDeviceLaunchBrowserParams = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -812,7 +1232,7 @@ index dd93e916e..216b4d15a 100644
    pkg?: string,
    args?: string[],
    proxy?: {
-@@ -510,6 +511,7 @@ export type AndroidDeviceLaunchBrowserOptions = {
+@@ -512,6 +513,7 @@ export type AndroidDeviceLaunchBrowserOptions = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -820,7 +1240,7 @@ index dd93e916e..216b4d15a 100644
    pkg?: string,
    args?: string[],
    proxy?: {
-@@ -940,6 +942,7 @@ export type BrowserNewContextParams = {
+@@ -943,6 +945,7 @@ export type BrowserNewContextParams = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -828,7 +1248,7 @@ index dd93e916e..216b4d15a 100644
    proxy?: {
      server: string,
      bypass?: string,
-@@ -1016,6 +1019,7 @@ export type BrowserNewContextOptions = {
+@@ -1020,6 +1023,7 @@ export type BrowserNewContextOptions = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -836,7 +1256,7 @@ index dd93e916e..216b4d15a 100644
    proxy?: {
      server: string,
      bypass?: string,
-@@ -1095,6 +1099,7 @@ export type BrowserNewContextForReuseParams = {
+@@ -1100,6 +1104,7 @@ export type BrowserNewContextForReuseParams = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -844,7 +1264,7 @@ index dd93e916e..216b4d15a 100644
    proxy?: {
      server: string,
      bypass?: string,
-@@ -1171,6 +1176,7 @@ export type BrowserNewContextForReuseOptions = {
+@@ -1177,6 +1182,7 @@ export type BrowserNewContextForReuseOptions = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -852,7 +1272,7 @@ index dd93e916e..216b4d15a 100644
    proxy?: {
      server: string,
      bypass?: string,
-@@ -1289,6 +1295,7 @@ export type BrowserContextInitializer = {
+@@ -1296,6 +1302,7 @@ export type BrowserContextInitializer = {
      serviceWorkers?: 'allow' | 'block',
      selectorEngines?: SelectorEngine[],
      testIdAttributeName?: string,
@@ -860,7 +1280,7 @@ index dd93e916e..216b4d15a 100644
    },
  };
  export interface BrowserContextEventTarget {
-@@ -1335,6 +1342,7 @@ export interface BrowserContextChannel extends BrowserContextEventTarget, Channe
+@@ -1342,6 +1349,7 @@ export interface BrowserContextChannel extends BrowserContextEventTarget, Channe
    stopRecording(params: BrowserContextStopRecordingParams, options: TimeoutOptions): Promise<BrowserContextStopRecordingResult>;
    exposeConsoleApi(params: BrowserContextExposeConsoleApiParams, options: TimeoutOptions): Promise<BrowserContextExposeConsoleApiResult>;
    newCDPSession(params: BrowserContextNewCDPSessionParams, options: TimeoutOptions): Promise<BrowserContextNewCDPSessionResult>;
@@ -868,7 +1288,7 @@ index dd93e916e..216b4d15a 100644
    createTempFiles(params: BrowserContextCreateTempFilesParams, options: TimeoutOptions): Promise<BrowserContextCreateTempFilesResult>;
    updateSubscription(params: BrowserContextUpdateSubscriptionParams, options: TimeoutOptions): Promise<BrowserContextUpdateSubscriptionResult>;
    clockFastForward(params: BrowserContextClockFastForwardParams, options: TimeoutOptions): Promise<BrowserContextClockFastForwardResult>;
-@@ -1418,6 +1426,10 @@ export type BrowserContextRecorderEventEvent = {
+@@ -1425,6 +1433,10 @@ export type BrowserContextRecorderEventEvent = {
    data: any,
    page: PageChannel,
    code: string,
@@ -879,22 +1299,19 @@ index dd93e916e..216b4d15a 100644
  };
  export type BrowserContextAddCookiesParams = {
    cookies: SetNetworkCookie[],
-@@ -1495,8 +1507,12 @@ export type BrowserContextGrantPermissionsOptions = {
-   origin?: string,
- };
+@@ -1504,9 +1516,11 @@ export type BrowserContextGrantPermissionsOptions = {
  export type BrowserContextGrantPermissionsResult = void;
--export type BrowserContextNewPageParams = {};
--export type BrowserContextNewPageOptions = {};
-+export type BrowserContextNewPageParams = {
+ export type BrowserContextNewPageParams = {
+   background?: boolean,
 +  idleTimeoutMs?: number,
-+};
-+export type BrowserContextNewPageOptions = {
+ };
+ export type BrowserContextNewPageOptions = {
+   background?: boolean,
 +  idleTimeoutMs?: number,
-+};
+ };
  export type BrowserContextNewPageResult = {
    page: PageChannel,
- };
-@@ -1658,6 +1674,17 @@ export type BrowserContextNewCDPSessionOptions = {
+@@ -1669,6 +1683,17 @@ export type BrowserContextNewCDPSessionOptions = {
  export type BrowserContextNewCDPSessionResult = {
    session: CDPSessionChannel,
  };
@@ -912,7 +1329,7 @@ index dd93e916e..216b4d15a 100644
  export type BrowserContextCreateTempFilesParams = {
    rootDirName?: string,
    items: {
-@@ -1948,6 +1975,7 @@ export type BrowserTypeLaunchPersistentContextParams = {
+@@ -1959,6 +1984,7 @@ export type BrowserTypeLaunchPersistentContextParams = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -920,7 +1337,7 @@ index dd93e916e..216b4d15a 100644
    userDataDir: string,
    slowMo?: number,
  };
-@@ -2037,6 +2065,7 @@ export type BrowserTypeLaunchPersistentContextOptions = {
+@@ -2049,6 +2075,7 @@ export type BrowserTypeLaunchPersistentContextOptions = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -928,7 +1345,7 @@ index dd93e916e..216b4d15a 100644
    slowMo?: number,
  };
  export type BrowserTypeLaunchPersistentContextResult = {
-@@ -2276,6 +2305,7 @@ export interface ElectronApplicationEvents {
+@@ -2287,6 +2314,7 @@ export interface ElectronApplicationEvents {
  export type FrameInitializer = {
    url: string,
    name: string,
@@ -936,7 +1353,20 @@ index dd93e916e..216b4d15a 100644
    parentFrame?: FrameChannel,
    loadStates: LifecycleEvent[],
  };
-@@ -2369,9 +2399,11 @@ export type FrameEvalOnSelectorAllParams = {
+@@ -2367,10 +2395,12 @@ export type FrameEvalOnSelectorParams = {
+   expression: string,
+   isFunction?: boolean,
+   arg: SerializedArgument,
++  isolatedContext?: boolean,
+ };
+ export type FrameEvalOnSelectorOptions = {
+   strict?: boolean,
+   isFunction?: boolean,
++  isolatedContext?: boolean,
+ };
+ export type FrameEvalOnSelectorResult = {
+   value: SerializedValue,
+@@ -2380,9 +2410,11 @@ export type FrameEvalOnSelectorAllParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -948,7 +1378,7 @@ index dd93e916e..216b4d15a 100644
  };
  export type FrameEvalOnSelectorAllResult = {
    value: SerializedValue,
-@@ -2582,9 +2614,11 @@ export type FrameEvaluateExpressionParams = {
+@@ -2593,9 +2625,11 @@ export type FrameEvaluateExpressionParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -960,7 +1390,7 @@ index dd93e916e..216b4d15a 100644
  };
  export type FrameEvaluateExpressionResult = {
    value: SerializedValue,
-@@ -2593,9 +2627,11 @@ export type FrameEvaluateExpressionHandleParams = {
+@@ -2604,9 +2638,11 @@ export type FrameEvaluateExpressionHandleParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -972,7 +1402,22 @@ index dd93e916e..216b4d15a 100644
  };
  export type FrameEvaluateExpressionHandleResult = {
    handle: JSHandleChannel,
-@@ -3065,9 +3101,11 @@ export type JSHandleEvaluateExpressionParams = {
+@@ -2967,12 +3003,14 @@ export type FrameWaitForFunctionParams = {
+   pollingInterval?: number,
+   selector?: string,
+   strict?: boolean,
++  isolatedContext?: boolean,
+ };
+ export type FrameWaitForFunctionOptions = {
+   isFunction?: boolean,
+   pollingInterval?: number,
+   selector?: string,
+   strict?: boolean,
++  isolatedContext?: boolean,
+ };
+ export type FrameWaitForFunctionResult = {
+   handle?: JSHandleChannel,
+@@ -3076,9 +3114,11 @@ export type JSHandleEvaluateExpressionParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -984,7 +1429,7 @@ index dd93e916e..216b4d15a 100644
  };
  export type JSHandleEvaluateExpressionResult = {
    value: SerializedValue,
-@@ -3076,9 +3114,11 @@ export type JSHandleEvaluateExpressionHandleParams = {
+@@ -3087,9 +3127,11 @@ export type JSHandleEvaluateExpressionHandleParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -996,22 +1441,32 @@ index dd93e916e..216b4d15a 100644
  };
  export type JSHandleEvaluateExpressionHandleResult = {
    handle: JSHandleChannel,
-@@ -3751,12 +3791,14 @@ export type RouteContinueParams = {
-   headers?: NameValue[],
-   postData?: Binary,
-   isFallback: boolean,
-+  patchrightInitScript?: boolean,
+@@ -3170,10 +3212,12 @@ export type ElementHandleEvalOnSelectorParams = {
+   expression: string,
+   isFunction?: boolean,
+   arg: SerializedArgument,
++  isolatedContext?: boolean,
  };
- export type RouteContinueOptions = {
-   url?: string,
-   method?: string,
-   headers?: NameValue[],
-   postData?: Binary,
-+  patchrightInitScript?: boolean,
+ export type ElementHandleEvalOnSelectorOptions = {
+   strict?: boolean,
+   isFunction?: boolean,
++  isolatedContext?: boolean,
  };
- export type RouteContinueResult = void;
- export type RouteFulfillParams = {
-@@ -3967,6 +4009,8 @@ export type PageInitializer = {
+ export type ElementHandleEvalOnSelectorResult = {
+   value: SerializedValue,
+@@ -3183,9 +3227,11 @@ export type ElementHandleEvalOnSelectorAllParams = {
+   expression: string,
+   isFunction?: boolean,
+   arg: SerializedArgument,
++  isolatedContext?: boolean,
+ };
+ export type ElementHandleEvalOnSelectorAllOptions = {
+   isFunction?: boolean,
++  isolatedContext?: boolean,
+ };
+ export type ElementHandleEvalOnSelectorAllResult = {
+   value: SerializedValue,
+@@ -3978,6 +4024,8 @@ export type PageInitializer = {
    isClosed: boolean,
    opener?: PageChannel,
    video?: ArtifactChannel,
@@ -1020,7 +1475,7 @@ index dd93e916e..216b4d15a 100644
  };
  export interface PageEventTarget {
    on(event: 'bindingCall', callback: (params: PageBindingCallEvent) => void): this;
-@@ -3982,6 +4026,7 @@ export interface PageEventTarget {
+@@ -3993,6 +4041,7 @@ export interface PageEventTarget {
    on(event: 'screencastFrame', callback: (params: PageScreencastFrameEvent) => void): this;
    on(event: 'webSocketRoute', callback: (params: PageWebSocketRouteEvent) => void): this;
    on(event: 'webSocket', callback: (params: PageWebSocketEvent) => void): this;
@@ -1028,7 +1483,7 @@ index dd93e916e..216b4d15a 100644
    on(event: 'worker', callback: (params: PageWorkerEvent) => void): this;
  }
  export interface PageChannel extends PageEventTarget, Channel {
-@@ -4045,6 +4090,8 @@ export interface PageChannel extends PageEventTarget, Channel {
+@@ -4056,6 +4105,8 @@ export interface PageChannel extends PageEventTarget, Channel {
    webStorageSetItem(params: PageWebStorageSetItemParams, options: TimeoutOptions): Promise<PageWebStorageSetItemResult>;
    webStorageRemoveItem(params: PageWebStorageRemoveItemParams, options: TimeoutOptions): Promise<PageWebStorageRemoveItemResult>;
    webStorageClear(params: PageWebStorageClearParams, options: TimeoutOptions): Promise<PageWebStorageClearResult>;
@@ -1037,7 +1492,7 @@ index dd93e916e..216b4d15a 100644
  }
  export type PageBindingCallEvent = {
    binding: BindingCallChannel,
-@@ -4091,6 +4138,13 @@ export type PageWebSocketRouteEvent = {
+@@ -4102,6 +4153,13 @@ export type PageWebSocketRouteEvent = {
  export type PageWebSocketEvent = {
    webSocket: WebSocketChannel,
  };
@@ -1051,7 +1506,7 @@ index dd93e916e..216b4d15a 100644
  export type PageWorkerEvent = {
    worker: WorkerChannel,
  };
-@@ -4717,6 +4771,20 @@ export type PageWebStorageClearOptions = {
+@@ -4730,6 +4788,20 @@ export type PageWebStorageClearOptions = {
  
  };
  export type PageWebStorageClearResult = void;
@@ -1072,7 +1527,7 @@ index dd93e916e..216b4d15a 100644
  
  export interface PageEvents {
    'bindingCall': PageBindingCallEvent;
-@@ -4732,6 +4800,7 @@ export interface PageEvents {
+@@ -4745,6 +4817,7 @@ export interface PageEvents {
    'screencastFrame': PageScreencastFrameEvent;
    'webSocketRoute': PageWebSocketRouteEvent;
    'webSocket': PageWebSocketEvent;
@@ -1080,7 +1535,7 @@ index dd93e916e..216b4d15a 100644
    'worker': PageWorkerEvent;
  }
  
-@@ -5336,9 +5405,11 @@ export type WorkerEvaluateExpressionParams = {
+@@ -5342,9 +5415,11 @@ export type WorkerEvaluateExpressionParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1092,7 +1547,7 @@ index dd93e916e..216b4d15a 100644
  };
  export type WorkerEvaluateExpressionResult = {
    value: SerializedValue,
-@@ -5347,9 +5418,11 @@ export type WorkerEvaluateExpressionHandleParams = {
+@@ -5353,9 +5428,11 @@ export type WorkerEvaluateExpressionHandleParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1105,7 +1560,7 @@ index dd93e916e..216b4d15a 100644
  export type WorkerEvaluateExpressionHandleResult = {
    handle: JSHandleChannel,
 diff --git a/packages/playwright-core/src/client/connection.ts b/packages/playwright-core/src/client/connection.ts
-index 425c87d6f..0954ed9ba 100644
+index edd7a3603..2f5fa67fa 100644
 --- a/packages/playwright-core/src/client/connection.ts
 +++ b/packages/playwright-core/src/client/connection.ts
 @@ -18,7 +18,7 @@ import colors from 'colors/safe';
@@ -1117,7 +1572,7 @@ index 425c87d6f..0954ed9ba 100644
  import { ValidationError, findValidator, maybeFindValidator } from '@protocol/validator';
  import { createCallIdGenerator } from '@isomorphic/trace/traceUtils';
  import { EventEmitter } from './eventEmitter';
-@@ -186,7 +186,10 @@ export class Connection extends EventEmitter {
+@@ -187,7 +187,10 @@ export class Connection extends EventEmitter {
      if (object._wasCollected)
        throw new Error('The object has been collected to prevent unbounded heap growth.');
  
@@ -1129,8 +1584,30 @@ index 425c87d6f..0954ed9ba 100644
      if (signal?.aborted)
        throw new AbortError(undefined, { cause: signal.reason });
  
+diff --git a/packages/playwright-core/src/client/elementHandle.ts b/packages/playwright-core/src/client/elementHandle.ts
+index 8e18eee95..4472cf9ba 100644
+--- a/packages/playwright-core/src/client/elementHandle.ts
++++ b/packages/playwright-core/src/client/elementHandle.ts
+@@ -239,7 +239,7 @@ export class ElementHandle<T extends Node = Node> extends JSHandle<T> implements
+         expression: String(pageFunction),
+         isFunction: typeof pageFunction === 'function',
+         arg: serializeArgument(arg),
+-        isolatedContext: options?.isolatedContext ?? true,
++        isolatedContext: options?.isolatedContext ?? false,
+       },
+       kNoTimeout,
+     );
+@@ -259,7 +259,7 @@ export class ElementHandle<T extends Node = Node> extends JSHandle<T> implements
+         expression: String(pageFunction),
+         isFunction: typeof pageFunction === 'function',
+         arg: serializeArgument(arg),
+-        isolatedContext: options?.isolatedContext ?? true,
++        isolatedContext: options?.isolatedContext ?? false,
+       },
+       kNoTimeout,
+     );
 diff --git a/packages/playwright-core/src/client/frame.ts b/packages/playwright-core/src/client/frame.ts
-index d683ca509..d10e90bff 100644
+index 5b2123ce4..2be1f023f 100644
 --- a/packages/playwright-core/src/client/frame.ts
 +++ b/packages/playwright-core/src/client/frame.ts
 @@ -87,6 +87,7 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
@@ -1160,60 +1637,78 @@ index d683ca509..d10e90bff 100644
    _timeout(options?: TimeoutOptions): channels.TimeoutOptions {
      const timeoutSettings = this._page?._timeoutSettings || new TimeoutSettings();
      return timeoutSettings.timeout(options || {});
-@@ -259,7 +265,7 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
-     pageFunction: structs.PageFunction<Arg, R>,
-     arg?: Arg,
-     options?: EvaluateOptions,
--    isolatedContext: boolean = true,
-+    isolatedContext: boolean = false,
-   ): Promise<structs.SmartHandle<R>> {
-     assertMaxArguments(arguments.length, 4);
-     assertEvaluateOptions(options);
-@@ -282,7 +288,7 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
-     pageFunction: structs.PageFunction<Arg, R>,
-     arg?: Arg,
-     options?: EvaluateOptions,
--    isolatedContext: boolean = true,
-+    isolatedContext: boolean = false,
-   ): Promise<R> {
-     assertMaxArguments(arguments.length, 4);
-     assertEvaluateOptions(options);
-@@ -365,7 +371,7 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
-     selector: string,
-     pageFunction: structs.PageFunctionOn<Element[], Arg, R>,
-     arg?: Arg,
--    isolatedContext: boolean = true,
-+    isolatedContext: boolean = false,
-   ): Promise<R> {
-     assertMaxArguments(arguments.length, 4);
-     const result = await this._channel.evalOnSelectorAll(
+@@ -262,7 +268,7 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
+         expression: String(pageFunction),
+         isFunction: typeof pageFunction === 'function',
+         arg: serializedArg,
+-        isolatedContext: options?.isolatedContext ?? true,
++        isolatedContext: options?.isolatedContext ?? false,
+       },
+       kNoTimeout,
+     );
+@@ -280,7 +286,7 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
+         expression: String(pageFunction),
+         isFunction: typeof pageFunction === 'function',
+         arg: serializedArg,
+-        isolatedContext: options?.isolatedContext ?? true,
++        isolatedContext: options?.isolatedContext ?? false,
+       },
+       kNoTimeout,
+     );
+@@ -338,7 +344,7 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
+         expression: String(pageFunction),
+         isFunction: typeof pageFunction === 'function',
+         arg: serializeArgument(arg),
+-        isolatedContext: options?.isolatedContext ?? true,
++        isolatedContext: options?.isolatedContext ?? false,
+       },
+       kNoTimeout,
+     );
+@@ -359,7 +365,7 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
+         expression: String(pageFunction),
+         isFunction: typeof pageFunction === 'function',
+         arg: serializeArgument(arg),
+-        isolatedContext: options?.isolatedContext ?? true,
++        isolatedContext: options?.isolatedContext ?? false,
+       },
+       kNoTimeout,
+     );
+@@ -640,7 +646,7 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
+         expression: String(pageFunction),
+         isFunction: typeof pageFunction === 'function',
+         arg: serializeArgument(arg),
+-        isolatedContext: options.isolatedContext ?? true,
++        isolatedContext: options.isolatedContext ?? false,
+       },
+       this._timeout(options),
+     );
 diff --git a/packages/playwright-core/src/client/jsHandle.ts b/packages/playwright-core/src/client/jsHandle.ts
-index 1cedb3de4..1accd7acf 100644
+index 3f905e34b..28d63f845 100644
 --- a/packages/playwright-core/src/client/jsHandle.ts
 +++ b/packages/playwright-core/src/client/jsHandle.ts
-@@ -43,7 +43,7 @@ export class JSHandle<T = any> extends ChannelOwner<channels.JSHandleChannel> im
-     pageFunction: structs.PageFunctionOn<T, Arg, R>,
-     arg?: Arg,
-     options?: EvaluateOptions,
--    isolatedContext: boolean = true,
-+    isolatedContext: boolean = false,
-   ): Promise<R> {
-     assertEvaluateOptions(options);
-     const serializedArg = options?.exposeFunctions
-@@ -65,7 +65,7 @@ export class JSHandle<T = any> extends ChannelOwner<channels.JSHandleChannel> im
-     pageFunction: structs.PageFunctionOn<T, Arg, R>,
-     arg?: Arg,
-     options?: EvaluateOptions,
--    isolatedContext: boolean = true,
-+    isolatedContext: boolean = false,
-   ): Promise<structs.SmartHandle<R>> {
-     assertEvaluateOptions(options);
-     const serializedArg = options?.exposeFunctions
+@@ -53,7 +53,7 @@ export class JSHandle<T = any> extends ChannelOwner<channels.JSHandleChannel> im
+         expression: String(pageFunction),
+         isFunction: typeof pageFunction === 'function',
+         arg: serializedArg,
+-        isolatedContext: options?.isolatedContext ?? true,
++        isolatedContext: options?.isolatedContext ?? false,
+       },
+       kNoTimeout,
+     );
+@@ -74,7 +74,7 @@ export class JSHandle<T = any> extends ChannelOwner<channels.JSHandleChannel> im
+         expression: String(pageFunction),
+         isFunction: typeof pageFunction === 'function',
+         arg: serializedArg,
+-        isolatedContext: options?.isolatedContext ?? true,
++        isolatedContext: options?.isolatedContext ?? false,
+       },
+       kNoTimeout,
+     );
 diff --git a/packages/playwright-core/src/client/locator.ts b/packages/playwright-core/src/client/locator.ts
-index 0c541c688..1346bffec 100644
+index f6b4191c7..9c69e2ea2 100644
 --- a/packages/playwright-core/src/client/locator.ts
 +++ b/packages/playwright-core/src/client/locator.ts
-@@ -124,6 +124,10 @@ export class Locator implements api.Locator {
+@@ -160,6 +160,10 @@ export class Locator implements api.Locator {
      return this._frame.page();
    }
  
@@ -1221,41 +1716,23 @@ index 0c541c688..1346bffec 100644
 +    return this._selector;
 +  }
 +
+   @apiCall({ title: 'Bounding box' })
    async boundingBox(options?: TimeoutOptions): Promise<Rect | null> {
-     return await this._withElement(h => h.boundingBox(), {
-       title: 'Bounding box',
-@@ -167,7 +171,7 @@ export class Locator implements api.Locator {
-     pageFunction: structs.PageFunctionOn<SVGElement | HTMLElement, Arg, R>,
-     arg?: Arg,
-     options?: TimeoutOptions & EvaluateOptions,
--    isolatedContext: boolean = true,
-+    isolatedContext: boolean = false,
-   ): Promise<R> {
-     return await this._withElement(h => h.evaluate(pageFunction, arg, options, isolatedContext), {
-       title: 'Evaluate',
-@@ -179,7 +183,7 @@ export class Locator implements api.Locator {
-   async evaluateAll<R, Arg>(
-     pageFunction: structs.PageFunctionOn<Element[], Arg, R>,
-     arg?: Arg,
--    isolatedContext: boolean = true,
-+    isolatedContext: boolean = false,
-   ): Promise<R> {
-     return await this._frame.$$eval(this._selector, pageFunction, arg, isolatedContext);
-   }
-@@ -188,7 +192,7 @@ export class Locator implements api.Locator {
-     pageFunction: structs.PageFunctionOn<any, Arg, R>,
-     arg?: Arg,
-     options?: TimeoutOptions & EvaluateOptions,
--    isolatedContext: boolean = true,
-+    isolatedContext: boolean = false,
-   ): Promise<structs.SmartHandle<R>> {
-     return await this._withElement(h => h.evaluateHandle(pageFunction, arg, options, isolatedContext), {
-       title: 'Evaluate',
+     return await this._withElement(h => h.boundingBox(), { timeout: options?.timeout, signal: options?.signal });
+@@ -546,7 +550,7 @@ export class Locator implements api.Locator {
+         expression: String(pageFunction),
+         isFunction: typeof pageFunction === 'function',
+         arg: serializeArgument(arg),
+-        isolatedContext: options?.isolatedContext ?? true,
++        isolatedContext: options?.isolatedContext ?? false,
+       },
+       this._frame._timeout(options),
+     );
 diff --git a/packages/playwright-core/src/client/network.ts b/packages/playwright-core/src/client/network.ts
-index 420149959..a63d7cada 100644
+index 2e5f830e8..729e21f38 100644
 --- a/packages/playwright-core/src/client/network.ts
 +++ b/packages/playwright-core/src/client/network.ts
-@@ -878,7 +878,8 @@ export class RouteHandler {
+@@ -873,7 +873,8 @@ export class RouteHandler {
      this._times = times;
      this.url = url;
      this.handler = handler;
@@ -1266,7 +1743,7 @@ index 420149959..a63d7cada 100644
      // (e.g. page.route()) rather than silently aborting requests later.
      if (typeof url === 'string') resolveGlobToRegexPattern(baseURL, url);
 diff --git a/packages/playwright-core/src/client/page.ts b/packages/playwright-core/src/client/page.ts
-index 240b80c78..19b9cb40b 100644
+index 2152bcc04..70eb192fd 100644
 --- a/packages/playwright-core/src/client/page.ts
 +++ b/packages/playwright-core/src/client/page.ts
 @@ -145,6 +145,10 @@ export class Page extends ChannelOwner<channels.PageChannel> implements api.Page
@@ -1315,7 +1792,7 @@ index 240b80c78..19b9cb40b 100644
  
      this.coverage = new Coverage(this._channel);
  
-@@ -302,6 +327,23 @@ export class Page extends ChannelOwner<channels.PageChannel> implements api.Page
+@@ -303,6 +328,23 @@ export class Page extends ChannelOwner<channels.PageChannel> implements api.Page
      return this._opener;
    }
  
@@ -1339,25 +1816,7 @@ index 240b80c78..19b9cb40b 100644
    mainFrame(): Frame {
      return this._mainFrame;
    }
-@@ -383,7 +425,7 @@ export class Page extends ChannelOwner<channels.PageChannel> implements api.Page
-     pageFunction: structs.PageFunction<Arg, R>,
-     arg?: Arg,
-     options?: EvaluateOptions,
--    isolatedContext: boolean = true,
-+    isolatedContext: boolean = false,
-   ): Promise<structs.SmartHandle<R>> {
-     assertMaxArguments(arguments.length, 4);
-     return await this._mainFrame.evaluateHandle(pageFunction, arg, options, isolatedContext);
-@@ -649,7 +691,7 @@ export class Page extends ChannelOwner<channels.PageChannel> implements api.Page
-     pageFunction: structs.PageFunction<Arg, R>,
-     arg?: Arg,
-     options?: EvaluateOptions,
--    isolatedContext: boolean = true,
-+    isolatedContext: boolean = false,
-   ): Promise<R> {
-     assertMaxArguments(arguments.length, 4);
-     return await this._mainFrame.evaluate(pageFunction, arg, options, isolatedContext);
-@@ -1162,3 +1204,11 @@ export async function addInitScriptWithExposedFunctions(
+@@ -1153,3 +1195,11 @@ export async function addInitScriptWithExposedFunctions(
      await initScriptDisposable.dispose();
    });
  }
@@ -1385,69 +1844,71 @@ index d5a5706de..f1e2ffdcd 100644
  
    static createForEvent(channelOwner: ChannelOwner, event: string) {
 diff --git a/packages/playwright-core/src/client/worker.ts b/packages/playwright-core/src/client/worker.ts
-index 1f3c41e53..2fc871280 100644
+index 2a7b80f66..f57c8853f 100644
 --- a/packages/playwright-core/src/client/worker.ts
 +++ b/packages/playwright-core/src/client/worker.ts
-@@ -73,7 +73,7 @@ export class Worker extends ChannelOwner<channels.WorkerChannel> implements api.
-   async evaluate<R, Arg>(
-     pageFunction: structs.PageFunction<Arg, R>,
-     arg?: Arg,
--    isolatedContext: boolean = true,
-+    isolatedContext: boolean = false,
-   ): Promise<R> {
-     assertMaxArguments(arguments.length, 3);
-     const result = await this._channel.evaluateExpression(
-@@ -91,7 +91,7 @@ export class Worker extends ChannelOwner<channels.WorkerChannel> implements api.
-   async evaluateHandle<R, Arg>(
-     pageFunction: structs.PageFunction<Arg, R>,
-     arg?: Arg,
--    isolatedContext: boolean = true,
-+    isolatedContext: boolean = false,
-   ): Promise<structs.SmartHandle<R>> {
-     assertMaxArguments(arguments.length, 3);
-     const result = await this._channel.evaluateExpressionHandle(
+@@ -81,7 +81,7 @@ export class Worker extends ChannelOwner<channels.WorkerChannel> implements api.
+         expression: String(pageFunction),
+         isFunction: typeof pageFunction === 'function',
+         arg: serializeArgument(arg),
+-        isolatedContext: options?.isolatedContext ?? true,
++        isolatedContext: options?.isolatedContext ?? false,
+       },
+       kNoTimeout,
+     );
+@@ -100,7 +100,7 @@ export class Worker extends ChannelOwner<channels.WorkerChannel> implements api.
+         expression: String(pageFunction),
+         isFunction: typeof pageFunction === 'function',
+         arg: serializeArgument(arg),
+-        isolatedContext: options?.isolatedContext ?? true,
++        isolatedContext: options?.isolatedContext ?? false,
+       },
+       kNoTimeout,
+     );
 diff --git a/packages/playwright-core/src/server/browserContext.ts b/packages/playwright-core/src/server/browserContext.ts
-index b05e4442f..be6003505 100644
+index 2f32b56b0..aa6d0b907 100644
 --- a/packages/playwright-core/src/server/browserContext.ts
 +++ b/packages/playwright-core/src/server/browserContext.ts
-@@ -47,6 +47,9 @@ import type * as types from './types';
- import type * as channels from './channels';
- import type { HttpCredentials } from '@protocol/structs';
+@@ -48,6 +48,9 @@ import type * as channels from './channels';
+ import type { HttpCredentials, SetOriginStorage } from '@protocol/structs';
+ import type { SerializedValue } from '@isomorphic/utilityScriptSerializers';
  
 +// playwriter: forwarded to Target.createTarget for the relay
-+export type NewPageOptions = { idleTimeoutMs?: number };
++export type NewPageOptions = { background?: boolean; idleTimeoutMs?: number };
 +
  const BrowserContextEvent = {
    Console: 'console',
    Close: 'close',
-@@ -272,7 +275,7 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
+@@ -273,7 +276,7 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
  
    // BrowserContext methods.
    abstract possiblyUninitializedPages(): Page[];
--  abstract doCreateNewPage(): Promise<Page>;
-+  abstract doCreateNewPage(options?: NewPageOptions): Promise<Page>;
+-  abstract doCreateNewPage(options: { background?: boolean }): Promise<Page>;
++  abstract doCreateNewPage(options: NewPageOptions): Promise<Page>;
    abstract addCookies(cookies: channels.SetNetworkCookie[]): Promise<void>;
    abstract setGeolocation(geolocation?: types.Geolocation): Promise<void>;
    abstract setUserAgent(userAgent: string | undefined): Promise<void>;
-@@ -572,11 +575,11 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
+@@ -573,11 +576,13 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
      if (flushError) throw flushError;
    }
  
--  async newPage(progress: Progress, forStorageState?: boolean): Promise<Page> {
-+  async newPage(progress: Progress, forStorageState?: boolean, options?: NewPageOptions): Promise<Page> {
+-  async newPage(progress: Progress, options: { background?: boolean; forStorageState?: boolean } = {}): Promise<Page> {
++  async newPage(progress: Progress, options: NewPageOptions & { forStorageState?: boolean } = {}): Promise<Page> {
      let page: Page | undefined;
      try {
-       this._creatingStorageStatePage = !!forStorageState;
--      page = await progress.race(this.doCreateNewPage());
-+      page = await progress.race(this.doCreateNewPage(options));
+       this._creatingStorageStatePage = !!options.forStorageState;
+-      page = await progress.race(this.doCreateNewPage({ background: options.background }));
++      page = await progress.race(
++        this.doCreateNewPage({ background: options.background, idleTimeoutMs: options.idleTimeoutMs }),
++      );
        const pageOrError = await progress.race(page.waitForInitializedOrError());
        if (pageOrError instanceof Page) {
          if (pageOrError.isClosed()) throw new Error('Page has been closed.');
 diff --git a/packages/playwright-core/src/server/channels.d.ts b/packages/playwright-core/src/server/channels.d.ts
-index 8e61916cd..6518a0db6 100644
+index 524491f5b..5a01f7af6 100644
 --- a/packages/playwright-core/src/server/channels.d.ts
 +++ b/packages/playwright-core/src/server/channels.d.ts
-@@ -438,6 +438,7 @@ export type AndroidDeviceLaunchBrowserParams = {
+@@ -439,6 +439,7 @@ export type AndroidDeviceLaunchBrowserParams = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -1455,7 +1916,7 @@ index 8e61916cd..6518a0db6 100644
    pkg?: string,
    args?: string[],
    proxy?: {
-@@ -511,6 +512,7 @@ export type AndroidDeviceLaunchBrowserOptions = {
+@@ -513,6 +514,7 @@ export type AndroidDeviceLaunchBrowserOptions = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -1463,7 +1924,7 @@ index 8e61916cd..6518a0db6 100644
    pkg?: string,
    args?: string[],
    proxy?: {
-@@ -941,6 +943,7 @@ export type BrowserNewContextParams = {
+@@ -944,6 +946,7 @@ export type BrowserNewContextParams = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -1471,7 +1932,7 @@ index 8e61916cd..6518a0db6 100644
    proxy?: {
      server: string,
      bypass?: string,
-@@ -1017,6 +1020,7 @@ export type BrowserNewContextOptions = {
+@@ -1021,6 +1024,7 @@ export type BrowserNewContextOptions = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -1479,7 +1940,7 @@ index 8e61916cd..6518a0db6 100644
    proxy?: {
      server: string,
      bypass?: string,
-@@ -1096,6 +1100,7 @@ export type BrowserNewContextForReuseParams = {
+@@ -1101,6 +1105,7 @@ export type BrowserNewContextForReuseParams = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -1487,7 +1948,7 @@ index 8e61916cd..6518a0db6 100644
    proxy?: {
      server: string,
      bypass?: string,
-@@ -1172,6 +1177,7 @@ export type BrowserNewContextForReuseOptions = {
+@@ -1178,6 +1183,7 @@ export type BrowserNewContextForReuseOptions = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -1495,7 +1956,7 @@ index 8e61916cd..6518a0db6 100644
    proxy?: {
      server: string,
      bypass?: string,
-@@ -1290,6 +1296,7 @@ export type BrowserContextInitializer = {
+@@ -1297,6 +1303,7 @@ export type BrowserContextInitializer = {
      serviceWorkers?: 'allow' | 'block',
      selectorEngines?: SelectorEngine[],
      testIdAttributeName?: string,
@@ -1503,7 +1964,7 @@ index 8e61916cd..6518a0db6 100644
    },
  };
  export interface BrowserContextEventTarget {
-@@ -1336,6 +1343,7 @@ export interface BrowserContextChannel extends BrowserContextEventTarget, Channe
+@@ -1343,6 +1350,7 @@ export interface BrowserContextChannel extends BrowserContextEventTarget, Channe
    stopRecording(params: BrowserContextStopRecordingParams, progress: Progress): Promise<BrowserContextStopRecordingResult>;
    exposeConsoleApi(params: BrowserContextExposeConsoleApiParams, progress: Progress): Promise<BrowserContextExposeConsoleApiResult>;
    newCDPSession(params: BrowserContextNewCDPSessionParams, progress: Progress): Promise<BrowserContextNewCDPSessionResult>;
@@ -1511,7 +1972,7 @@ index 8e61916cd..6518a0db6 100644
    createTempFiles(params: BrowserContextCreateTempFilesParams, progress: Progress): Promise<BrowserContextCreateTempFilesResult>;
    updateSubscription(params: BrowserContextUpdateSubscriptionParams, progress: Progress): Promise<BrowserContextUpdateSubscriptionResult>;
    clockFastForward(params: BrowserContextClockFastForwardParams, progress: Progress): Promise<BrowserContextClockFastForwardResult>;
-@@ -1419,6 +1427,10 @@ export type BrowserContextRecorderEventEvent = {
+@@ -1426,6 +1434,10 @@ export type BrowserContextRecorderEventEvent = {
    data: any,
    page: PageChannel,
    code: string,
@@ -1522,22 +1983,19 @@ index 8e61916cd..6518a0db6 100644
  };
  export type BrowserContextAddCookiesParams = {
    cookies: SetNetworkCookie[],
-@@ -1496,8 +1508,12 @@ export type BrowserContextGrantPermissionsOptions = {
-   origin?: string,
- };
+@@ -1505,9 +1517,11 @@ export type BrowserContextGrantPermissionsOptions = {
  export type BrowserContextGrantPermissionsResult = void;
--export type BrowserContextNewPageParams = {};
--export type BrowserContextNewPageOptions = {};
-+export type BrowserContextNewPageParams = {
+ export type BrowserContextNewPageParams = {
+   background?: boolean,
 +  idleTimeoutMs?: number,
-+};
-+export type BrowserContextNewPageOptions = {
+ };
+ export type BrowserContextNewPageOptions = {
+   background?: boolean,
 +  idleTimeoutMs?: number,
-+};
+ };
  export type BrowserContextNewPageResult = {
    page: PageChannel,
- };
-@@ -1659,6 +1675,17 @@ export type BrowserContextNewCDPSessionOptions = {
+@@ -1670,6 +1684,17 @@ export type BrowserContextNewCDPSessionOptions = {
  export type BrowserContextNewCDPSessionResult = {
    session: CDPSessionChannel,
  };
@@ -1555,7 +2013,7 @@ index 8e61916cd..6518a0db6 100644
  export type BrowserContextCreateTempFilesParams = {
    rootDirName?: string,
    items: {
-@@ -1949,6 +1976,7 @@ export type BrowserTypeLaunchPersistentContextParams = {
+@@ -1960,6 +1985,7 @@ export type BrowserTypeLaunchPersistentContextParams = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -1563,7 +2021,7 @@ index 8e61916cd..6518a0db6 100644
    userDataDir: string,
    slowMo?: number,
  };
-@@ -2038,6 +2066,7 @@ export type BrowserTypeLaunchPersistentContextOptions = {
+@@ -2050,6 +2076,7 @@ export type BrowserTypeLaunchPersistentContextOptions = {
    serviceWorkers?: 'allow' | 'block',
    selectorEngines?: SelectorEngine[],
    testIdAttributeName?: string,
@@ -1571,7 +2029,7 @@ index 8e61916cd..6518a0db6 100644
    slowMo?: number,
  };
  export type BrowserTypeLaunchPersistentContextResult = {
-@@ -2277,6 +2306,7 @@ export interface ElectronApplicationEvents {
+@@ -2288,6 +2315,7 @@ export interface ElectronApplicationEvents {
  export type FrameInitializer = {
    url: string,
    name: string,
@@ -1579,7 +2037,20 @@ index 8e61916cd..6518a0db6 100644
    parentFrame?: FrameChannel,
    loadStates: LifecycleEvent[],
  };
-@@ -2370,9 +2400,11 @@ export type FrameEvalOnSelectorAllParams = {
+@@ -2368,10 +2396,12 @@ export type FrameEvalOnSelectorParams = {
+   expression: string,
+   isFunction?: boolean,
+   arg: SerializedArgument,
++  isolatedContext?: boolean,
+ };
+ export type FrameEvalOnSelectorOptions = {
+   strict?: boolean,
+   isFunction?: boolean,
++  isolatedContext?: boolean,
+ };
+ export type FrameEvalOnSelectorResult = {
+   value: SerializedValue,
+@@ -2381,9 +2411,11 @@ export type FrameEvalOnSelectorAllParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1591,7 +2062,7 @@ index 8e61916cd..6518a0db6 100644
  };
  export type FrameEvalOnSelectorAllResult = {
    value: SerializedValue,
-@@ -2583,9 +2615,11 @@ export type FrameEvaluateExpressionParams = {
+@@ -2594,9 +2626,11 @@ export type FrameEvaluateExpressionParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1603,7 +2074,7 @@ index 8e61916cd..6518a0db6 100644
  };
  export type FrameEvaluateExpressionResult = {
    value: SerializedValue,
-@@ -2594,9 +2628,11 @@ export type FrameEvaluateExpressionHandleParams = {
+@@ -2605,9 +2639,11 @@ export type FrameEvaluateExpressionHandleParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1615,7 +2086,22 @@ index 8e61916cd..6518a0db6 100644
  };
  export type FrameEvaluateExpressionHandleResult = {
    handle: JSHandleChannel,
-@@ -3066,9 +3102,11 @@ export type JSHandleEvaluateExpressionParams = {
+@@ -2968,12 +3004,14 @@ export type FrameWaitForFunctionParams = {
+   pollingInterval?: number,
+   selector?: string,
+   strict?: boolean,
++  isolatedContext?: boolean,
+ };
+ export type FrameWaitForFunctionOptions = {
+   isFunction?: boolean,
+   pollingInterval?: number,
+   selector?: string,
+   strict?: boolean,
++  isolatedContext?: boolean,
+ };
+ export type FrameWaitForFunctionResult = {
+   handle?: JSHandleChannel,
+@@ -3077,9 +3115,11 @@ export type JSHandleEvaluateExpressionParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1627,7 +2113,7 @@ index 8e61916cd..6518a0db6 100644
  };
  export type JSHandleEvaluateExpressionResult = {
    value: SerializedValue,
-@@ -3077,9 +3115,11 @@ export type JSHandleEvaluateExpressionHandleParams = {
+@@ -3088,9 +3128,11 @@ export type JSHandleEvaluateExpressionHandleParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1639,22 +2125,32 @@ index 8e61916cd..6518a0db6 100644
  };
  export type JSHandleEvaluateExpressionHandleResult = {
    handle: JSHandleChannel,
-@@ -3752,12 +3792,14 @@ export type RouteContinueParams = {
-   headers?: NameValue[],
-   postData?: Binary,
-   isFallback: boolean,
-+  patchrightInitScript?: boolean,
+@@ -3171,10 +3213,12 @@ export type ElementHandleEvalOnSelectorParams = {
+   expression: string,
+   isFunction?: boolean,
+   arg: SerializedArgument,
++  isolatedContext?: boolean,
  };
- export type RouteContinueOptions = {
-   url?: string,
-   method?: string,
-   headers?: NameValue[],
-   postData?: Binary,
-+  patchrightInitScript?: boolean,
+ export type ElementHandleEvalOnSelectorOptions = {
+   strict?: boolean,
+   isFunction?: boolean,
++  isolatedContext?: boolean,
  };
- export type RouteContinueResult = void;
- export type RouteFulfillParams = {
-@@ -3968,6 +4010,8 @@ export type PageInitializer = {
+ export type ElementHandleEvalOnSelectorResult = {
+   value: SerializedValue,
+@@ -3184,9 +3228,11 @@ export type ElementHandleEvalOnSelectorAllParams = {
+   expression: string,
+   isFunction?: boolean,
+   arg: SerializedArgument,
++  isolatedContext?: boolean,
+ };
+ export type ElementHandleEvalOnSelectorAllOptions = {
+   isFunction?: boolean,
++  isolatedContext?: boolean,
+ };
+ export type ElementHandleEvalOnSelectorAllResult = {
+   value: SerializedValue,
+@@ -3979,6 +4025,8 @@ export type PageInitializer = {
    isClosed: boolean,
    opener?: PageChannel,
    video?: ArtifactChannel,
@@ -1663,7 +2159,7 @@ index 8e61916cd..6518a0db6 100644
  };
  export interface PageEventTarget {
    _dispatchEvent(event: 'bindingCall', params?: PageBindingCallEvent): void;
-@@ -3983,6 +4027,7 @@ export interface PageEventTarget {
+@@ -3994,6 +4042,7 @@ export interface PageEventTarget {
    _dispatchEvent(event: 'screencastFrame', params?: PageScreencastFrameEvent): void;
    _dispatchEvent(event: 'webSocketRoute', params?: PageWebSocketRouteEvent): void;
    _dispatchEvent(event: 'webSocket', params?: PageWebSocketEvent): void;
@@ -1671,7 +2167,7 @@ index 8e61916cd..6518a0db6 100644
    _dispatchEvent(event: 'worker', params?: PageWorkerEvent): void;
  }
  export interface PageChannel extends PageEventTarget, Channel {
-@@ -4046,6 +4091,8 @@ export interface PageChannel extends PageEventTarget, Channel {
+@@ -4057,6 +4106,8 @@ export interface PageChannel extends PageEventTarget, Channel {
    webStorageSetItem(params: PageWebStorageSetItemParams, progress: Progress): Promise<PageWebStorageSetItemResult>;
    webStorageRemoveItem(params: PageWebStorageRemoveItemParams, progress: Progress): Promise<PageWebStorageRemoveItemResult>;
    webStorageClear(params: PageWebStorageClearParams, progress: Progress): Promise<PageWebStorageClearResult>;
@@ -1680,7 +2176,7 @@ index 8e61916cd..6518a0db6 100644
  }
  export type PageBindingCallEvent = {
    binding: BindingCallChannel,
-@@ -4092,6 +4139,13 @@ export type PageWebSocketRouteEvent = {
+@@ -4103,6 +4154,13 @@ export type PageWebSocketRouteEvent = {
  export type PageWebSocketEvent = {
    webSocket: WebSocketChannel,
  };
@@ -1694,7 +2190,7 @@ index 8e61916cd..6518a0db6 100644
  export type PageWorkerEvent = {
    worker: WorkerChannel,
  };
-@@ -4718,6 +4772,20 @@ export type PageWebStorageClearOptions = {
+@@ -4731,6 +4789,20 @@ export type PageWebStorageClearOptions = {
  
  };
  export type PageWebStorageClearResult = void;
@@ -1715,7 +2211,7 @@ index 8e61916cd..6518a0db6 100644
  
  export interface PageEvents {
    'bindingCall': PageBindingCallEvent;
-@@ -4733,6 +4801,7 @@ export interface PageEvents {
+@@ -4746,6 +4818,7 @@ export interface PageEvents {
    'screencastFrame': PageScreencastFrameEvent;
    'webSocketRoute': PageWebSocketRouteEvent;
    'webSocket': PageWebSocketEvent;
@@ -1723,7 +2219,7 @@ index 8e61916cd..6518a0db6 100644
    'worker': PageWorkerEvent;
  }
  
-@@ -5337,9 +5406,11 @@ export type WorkerEvaluateExpressionParams = {
+@@ -5343,9 +5416,11 @@ export type WorkerEvaluateExpressionParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1735,7 +2231,7 @@ index 8e61916cd..6518a0db6 100644
  };
  export type WorkerEvaluateExpressionResult = {
    value: SerializedValue,
-@@ -5348,9 +5419,11 @@ export type WorkerEvaluateExpressionHandleParams = {
+@@ -5354,9 +5429,11 @@ export type WorkerEvaluateExpressionHandleParams = {
    expression: string,
    isFunction?: boolean,
    arg: SerializedArgument,
@@ -1748,7 +2244,7 @@ index 8e61916cd..6518a0db6 100644
  export type WorkerEvaluateExpressionHandleResult = {
    handle: JSHandleChannel,
 diff --git a/packages/playwright-core/src/server/chromium/crBrowser.ts b/packages/playwright-core/src/server/chromium/crBrowser.ts
-index ad5b02c60..202e34abe 100644
+index 0bfff7ec1..61ebbd180 100644
 --- a/packages/playwright-core/src/server/chromium/crBrowser.ts
 +++ b/packages/playwright-core/src/server/chromium/crBrowser.ts
 @@ -31,10 +31,12 @@ import { saveProtocolStream } from './crProtocolHelper';
@@ -1765,25 +2261,26 @@ index ad5b02c60..202e34abe 100644
  import type { CRDevTools } from './crDevTools';
  import type { Protocol } from './protocol';
  import type { BrowserOptions } from '../browser';
-@@ -376,11 +378,14 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
+@@ -421,12 +423,15 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
      return this._crPages().map(crPage => crPage._page);
    }
  
--  override async doCreateNewPage(): Promise<Page> {
+-  override async doCreateNewPage(options: { background?: boolean }): Promise<Page> {
 -    const { targetId } = await this._browser._session.send('Target.createTarget', {
-+  override async doCreateNewPage(options?: NewPageOptions): Promise<Page> {
++  override async doCreateNewPage(options: NewPageOptions): Promise<Page> {
 +    // idleTimeoutMs is not CDP: the playwriter relay reads and removes it
 +    const params: Protocol.Target.createTargetParameters & NewPageOptions = {
        url: 'about:blank',
        browserContextId: this._browserContextId,
+       background: options.background,
 -    });
-+      idleTimeoutMs: options?.idleTimeoutMs,
++      idleTimeoutMs: options.idleTimeoutMs,
 +    };
 +    const { targetId } = await this._browser._session.send('Target.createTarget', params);
      return this._browser._crPages.get(targetId)!._page;
    }
  
-@@ -635,6 +640,34 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
+@@ -681,6 +686,34 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
      return rootSession.attachToTarget(targetId);
    }
  
@@ -1819,10 +2316,10 @@ index ad5b02c60..202e34abe 100644
      for (const page of this.pages()) await (page.delegate as CRPage).exposeBinding(binding);
    }
 diff --git a/packages/playwright-core/src/server/chromium/crConnection.ts b/packages/playwright-core/src/server/chromium/crConnection.ts
-index bdf9ab80d..a06a27fe4 100644
+index 6837abd96..30597d04b 100644
 --- a/packages/playwright-core/src/server/chromium/crConnection.ts
 +++ b/packages/playwright-core/src/server/chromium/crConnection.ts
-@@ -107,11 +107,11 @@ export class CRConnection extends SdkObject {
+@@ -108,11 +108,11 @@ export class CRConnection extends SdkObject {
  type SessionEventListener = (method: string, params?: Object) => void;
  
  export class CRSession extends SdkObject<Protocol.EventMap & ConnectionEventMap> {
@@ -1837,7 +2334,7 @@ index bdf9ab80d..a06a27fe4 100644
    private _crashed: boolean = false;
    private _closed = false;
  
-@@ -158,6 +158,10 @@ export class CRSession extends SdkObject<Protocol.EventMap & ConnectionEventMap>
+@@ -159,6 +159,10 @@ export class CRSession extends SdkObject<Protocol.EventMap & ConnectionEventMap>
      return this.send(method, params).catch((error: ProtocolError) => debugLogger.log('error', error));
    }
  
@@ -1848,7 +2345,7 @@ index bdf9ab80d..a06a27fe4 100644
    _onMessage(object: ProtocolResponse) {
      if (object.id && this._callbacks.has(object.id)) {
        const callback = this._callbacks.get(object.id)!;
-@@ -217,8 +221,11 @@ export class CDPSession extends SdkObject {
+@@ -219,8 +223,11 @@ export class CDPSession extends SdkObject {
      Closed: 'close',
    };
  
@@ -1862,7 +2359,7 @@ index bdf9ab80d..a06a27fe4 100644
  
    constructor(parentSession: CRSession, sessionId: string) {
      super(parentSession, 'cdp-session');
-@@ -229,11 +236,29 @@ export class CDPSession extends SdkObject {
+@@ -231,11 +238,29 @@ export class CDPSession extends SdkObject {
      })];
    }
  
@@ -1892,7 +2389,7 @@ index bdf9ab80d..a06a27fe4 100644
      return await progress.race(this._session.detach());
    }
  
-@@ -248,7 +273,54 @@ export class CDPSession extends SdkObject {
+@@ -250,7 +275,54 @@ export class CDPSession extends SdkObject {
  
    private _onClose() {
      eventsHelper.removeEventListeners(this._listeners);
@@ -1949,10 +2446,10 @@ index bdf9ab80d..a06a27fe4 100644
 +  private static _counter = 0;
 +}
 diff --git a/packages/playwright-core/src/server/chromium/crPage.ts b/packages/playwright-core/src/server/chromium/crPage.ts
-index 6a310e5ee..eea14aa99 100644
+index 4300c7a92..0e54e842f 100644
 --- a/packages/playwright-core/src/server/chromium/crPage.ts
 +++ b/packages/playwright-core/src/server/chromium/crPage.ts
-@@ -882,6 +882,10 @@ class FrameSession {
+@@ -941,6 +941,10 @@ class FrameSession {
    }
  
    _onExecutionContextCreated(contextPayload: Protocol.Runtime.ExecutionContextDescription) {
@@ -2005,21 +2502,22 @@ index 134658119..44edd4785 100644
  }
  
 diff --git a/packages/playwright-core/src/server/dispatchers/browserContextDispatcher.ts b/packages/playwright-core/src/server/dispatchers/browserContextDispatcher.ts
-index aaac53316..db518c744 100644
+index 758a2cc69..8b93e9bb9 100644
 --- a/packages/playwright-core/src/server/dispatchers/browserContextDispatcher.ts
 +++ b/packages/playwright-core/src/server/dispatchers/browserContextDispatcher.ts
-@@ -301,7 +301,9 @@ export class BrowserContextDispatcher
-     params: channels.BrowserContextNewPageParams,
+@@ -305,7 +305,10 @@ export class BrowserContextDispatcher
      progress: Progress,
    ): Promise<channels.BrowserContextNewPageResult> {
--    return { page: PageDispatcher.from(this, await this._context.newPage(progress)) };
-+    return {
-+      page: PageDispatcher.from(this, await this._context.newPage(progress, false, { idleTimeoutMs: params.idleTimeoutMs })),
-+    };
+     return {
+-      page: PageDispatcher.from(this, await this._context.newPage(progress, { background: params.background })),
++      page: PageDispatcher.from(
++        this,
++        await this._context.newPage(progress, { background: params.background, idleTimeoutMs: params.idleTimeoutMs }),
++      ),
+     };
    }
  
-   async cookies(
-@@ -409,8 +411,8 @@ export class BrowserContextDispatcher
+@@ -423,8 +426,8 @@ export class BrowserContextDispatcher
      if (this._recorderApp) throw new Error('Recording is already in progress.');
      // Recorder events only go to the connection that started the recording.
      this._recorderApp = await progress.race(
@@ -2030,7 +2528,7 @@ index aaac53316..db518c744 100644
        }),
      );
    }
-@@ -450,6 +452,14 @@ export class BrowserContextDispatcher
+@@ -464,6 +467,14 @@ export class BrowserContextDispatcher
      };
    }
  
@@ -2046,7 +2544,7 @@ index aaac53316..db518c744 100644
      params: channels.BrowserContextClockFastForwardParams,
      progress: Progress,
 diff --git a/packages/playwright-core/src/server/dispatchers/frameDispatcher.ts b/packages/playwright-core/src/server/dispatchers/frameDispatcher.ts
-index cb86049d1..67b560d3d 100644
+index b96daef41..f213873ac 100644
 --- a/packages/playwright-core/src/server/dispatchers/frameDispatcher.ts
 +++ b/packages/playwright-core/src/server/dispatchers/frameDispatcher.ts
 @@ -61,6 +61,7 @@ export class FrameDispatcher
@@ -2058,10 +2556,10 @@ index cb86049d1..67b560d3d 100644
        gcBucket,
      );
 diff --git a/packages/playwright-core/src/server/dispatchers/pageDispatcher.ts b/packages/playwright-core/src/server/dispatchers/pageDispatcher.ts
-index 906926481..3da54df2d 100644
+index 5a172e563..9c2dc1c34 100644
 --- a/packages/playwright-core/src/server/dispatchers/pageDispatcher.ts
 +++ b/packages/playwright-core/src/server/dispatchers/pageDispatcher.ts
-@@ -68,6 +68,10 @@ export class PageDispatcher
+@@ -67,6 +67,10 @@ export class PageDispatcher
    private _locatorHandlers = new Set<number>();
    private _jsCoverageActive = false;
    private _cssCoverageActive = false;
@@ -2072,7 +2570,7 @@ index 906926481..3da54df2d 100644
    private _screencastClient: ScreencastClient | undefined;
    private _screencastFrameId = 0;
    private _screencastFrameAcks = new Map<number, ManualPromise<void>>();
-@@ -99,6 +103,8 @@ export class PageDispatcher
+@@ -98,6 +102,8 @@ export class PageDispatcher
        isClosed: page.isClosed(),
        opener: PageDispatcher.fromNullable(parentScope, page.opener()),
        video: page.video ? createVideoDispatcher(parentScope, page.video) : undefined,
@@ -2081,7 +2579,7 @@ index 906926481..3da54df2d 100644
      });
  
      this.adopt(mainFrame);
-@@ -118,6 +124,7 @@ export class PageDispatcher
+@@ -117,6 +123,7 @@ export class PageDispatcher
      };
  
      this.addObjectListener(Page.Events.Close, () => {
@@ -2089,7 +2587,7 @@ index 906926481..3da54df2d 100644
        this._dispatchEvent('close');
        this._dispose();
      });
-@@ -150,6 +157,9 @@ export class PageDispatcher
+@@ -149,6 +156,9 @@ export class PageDispatcher
      this.addObjectListener(Page.Events.Worker, worker =>
        this._dispatchEvent('worker', { worker: new WorkerDispatcher(this, worker) }),
      );
@@ -2099,7 +2597,7 @@ index 906926481..3da54df2d 100644
      // Ensure client knows about all frames.
      const frames = page.frameManager.frames();
      for (let i = 1; i < frames.length; i++) this._onFrameAttached(frames[i]);
-@@ -394,6 +404,35 @@ export class PageDispatcher
+@@ -401,6 +411,35 @@ export class PageDispatcher
      await this._page.mouse.apiWheel(progress, params.deltaX, params.deltaY);
    }
  
@@ -2135,7 +2633,7 @@ index 906926481..3da54df2d 100644
    async touchscreenTap(params: channels.PageTouchscreenTapParams, progress: Progress): Promise<void> {
      await this._page.touchscreen.apiTap(progress, params.x, params.y);
    }
-@@ -586,7 +625,19 @@ export class PageDispatcher
+@@ -606,7 +645,19 @@ export class PageDispatcher
      this._dispatchEvent('frameDetached', { frame: FrameDispatcher.from(this.parentScope(), frame) });
    }
  
@@ -2156,19 +2654,18 @@ index 906926481..3da54df2d 100644
      if (this._page.isClosedOrClosingOrCrashed()) return;
  
 diff --git a/packages/playwright-core/src/server/dom.ts b/packages/playwright-core/src/server/dom.ts
-index 2f1e43834..ae15bf102 100644
+index 924ff7868..76af05953 100644
 --- a/packages/playwright-core/src/server/dom.ts
 +++ b/packages/playwright-core/src/server/dom.ts
-@@ -349,30 +349,41 @@ export class ElementHandle<T extends Node = Node> extends js.JSHandle<T> {
-         if (options.force)
-           throw new NonRecoverableDOMError('Element is not visible');
+@@ -413,30 +413,41 @@ export class ElementHandle<T extends Node = Node> extends js.JSHandle<T> {
+       if (result === 'error:notvisible') {
+         if (options.force) throw new NonRecoverableDOMError('Element is not visible');
          progress.log('  element is not visible');
 +        progress.metadata.lastActionError = 'Element is not visible — it may be hidden by CSS, inside a collapsed <details>, inactive tab, or closed accordion. Try: interact with the page to reveal it first, or use { force: true } to skip visibility checks';
          continue;
        }
        if (result === 'error:notinviewport') {
-         if (options.force)
-           throw new NonRecoverableDOMError('Element is outside of the viewport');
+         if (options.force) throw new NonRecoverableDOMError('Element is outside of the viewport');
          progress.log('  element is outside of the viewport');
 +        progress.metadata.lastActionError = 'Element is outside of the viewport';
          continue;
@@ -2189,11 +2686,14 @@ index 2f1e43834..ae15bf102 100644
          continue;
        }
        if (typeof result === 'object' && 'missingState' in result) {
-         progress.log(`  element is not ${result.missingState}`);
+-        if (result.missingState === 'non-inert') progress.log('  element is inert');
+-        else progress.log(`  element is not ${result.missingState}`);
++        const missing = result.missingState === 'non-inert' ? 'element is inert' : `element is not ${result.missingState}`;
++        progress.log(`  ${missing}`);
 +        const visibilityTip = result.missingState === 'visible'
 +          ? ' — it may be hidden by CSS, inside a collapsed <details>, inactive tab, or closed accordion. Try: interact with the page to reveal it first, or use { force: true } to skip visibility checks'
 +          : '';
-+        progress.metadata.lastActionError = `Element is not ${result.missingState}${visibilityTip}`;
++        progress.metadata.lastActionError = `${missing[0].toUpperCase()}${missing.slice(1)}${visibilityTip}`;
          continue;
        }
 +      // Clear stale reason so a later timeout phase doesn't inherit it
@@ -2202,10 +2702,10 @@ index 2f1e43834..ae15bf102 100644
      }
    }
 diff --git a/packages/playwright-core/src/server/frames.ts b/packages/playwright-core/src/server/frames.ts
-index a172e4ed5..bd063afd8 100644
+index 1f8509728..cea98cb1b 100644
 --- a/packages/playwright-core/src/server/frames.ts
 +++ b/packages/playwright-core/src/server/frames.ts
-@@ -1323,6 +1323,10 @@ export class Frame extends SdkObject<FrameEventMap> {
+@@ -1295,6 +1295,10 @@ export class Frame extends SdkObject<FrameEventMap> {
      return this._url;
    }
  
@@ -2216,7 +2716,7 @@ index a172e4ed5..bd063afd8 100644
    origin(): string | undefined {
      if (!this._url.startsWith('http')) return;
      return network.parseURL(this._url)?.origin;
-@@ -2765,7 +2769,17 @@ export class Frame extends SdkObject<FrameEventMap> {
+@@ -2754,7 +2758,17 @@ export class Frame extends SdkObject<FrameEventMap> {
    }
  
    async extendInjectedScript(source: string, arg?: any) {
@@ -2236,10 +2736,10 @@ index a172e4ed5..bd063afd8 100644
      await injectedScriptHandle.evaluate(
        (injectedScript, { source, arg }) => {
 diff --git a/packages/playwright-core/src/server/input.ts b/packages/playwright-core/src/server/input.ts
-index 2a30b05e4..69f5d1f41 100644
+index f3bebcc62..792931400 100644
 --- a/packages/playwright-core/src/server/input.ts
 +++ b/packages/playwright-core/src/server/input.ts
-@@ -224,6 +224,11 @@ export class Mouse {
+@@ -236,6 +236,11 @@ export class Mouse {
      const fromY = this._y;
      this._x = x;
      this._y = y;
@@ -2251,7 +2751,7 @@ index 2a30b05e4..69f5d1f41 100644
      for (let i = 1; i <= steps; i++) {
        const middleX = fromX + (x - fromX) * (i / steps);
        const middleY = fromY + (y - fromY) * (i / steps);
-@@ -240,6 +245,8 @@ export class Mouse {
+@@ -252,6 +257,8 @@ export class Mouse {
      const { button = 'left', clickCount = 1 } = options;
      this._lastButton = button;
      this._buttons.add(button);
@@ -2260,7 +2760,7 @@ index 2a30b05e4..69f5d1f41 100644
      await this._raw.down(progress, this._x, this._y, this._lastButton, this._buttons, this._keyboard._modifiers(), clickCount);
    }
  
-@@ -250,6 +257,8 @@ export class Mouse {
+@@ -262,6 +269,8 @@ export class Mouse {
  
    async up(progress: Progress, options: { button?: types.MouseButton, clickCount?: number } = {}) {
      const { button = 'left', clickCount = 1 } = options;
@@ -2269,7 +2769,7 @@ index 2a30b05e4..69f5d1f41 100644
      this._lastButton = 'none';
      this._buttons.delete(button);
      await this._raw.up(progress, this._x, this._y, button, this._buttons, this._keyboard._modifiers(), clickCount);
-@@ -271,6 +280,15 @@ export class Mouse {
+@@ -293,6 +302,15 @@ export class Mouse {
          if (cc < clickCount)
            await progress.wait(delay);
        }
@@ -2285,7 +2785,7 @@ index 2a30b05e4..69f5d1f41 100644
      } else {
        progress.setAllowConcurrentOrNestedRaces(true);
        const promises = [];
-@@ -290,6 +308,8 @@ export class Mouse {
+@@ -312,6 +330,8 @@ export class Mouse {
  
    async apiWheel(progress: Progress, deltaX: number, deltaY: number) {
      await this._page.instrumentation.onBeforeInputAction(progress, this._page);
@@ -2308,10 +2808,10 @@ index a9aa05b3f..b2c94db5c 100644
  
  export interface Instrumentation {
 diff --git a/packages/playwright-core/src/server/page.ts b/packages/playwright-core/src/server/page.ts
-index 3d1d62714..7ae4c5cac 100644
+index daee2a65d..a2d6698de 100644
 --- a/packages/playwright-core/src/server/page.ts
 +++ b/packages/playwright-core/src/server/page.ts
-@@ -127,6 +127,14 @@ export interface PageDelegate {
+@@ -133,6 +133,14 @@ export interface PageDelegate {
  
  type EmulatedSize = { screen: types.Size; viewport: types.Size };
  
@@ -2326,7 +2826,7 @@ index 3d1d62714..7ae4c5cac 100644
  type EmulatedMedia = {
    media: types.MediaType;
    colorScheme: types.ColorScheme;
-@@ -223,6 +231,9 @@ export class Page extends SdkObject<PageEventMap> {
+@@ -229,6 +237,9 @@ export class Page extends SdkObject<PageEventMap> {
    readonly screencast: Screencast;
    _closeReason: string | undefined;
    private _customCloseHandler?: (runBeforeUnload: boolean) => Promise<void>;
@@ -2336,7 +2836,7 @@ index 3d1d62714..7ae4c5cac 100644
  
    constructor(delegate: PageDelegate, browserContext: BrowserContext) {
      super(browserContext, 'page');
-@@ -356,6 +367,14 @@ export class Page extends SdkObject<PageEventMap> {
+@@ -359,6 +370,14 @@ export class Page extends SdkObject<PageEventMap> {
      return this._opener;
    }
  
@@ -2351,7 +2851,7 @@ index 3d1d62714..7ae4c5cac 100644
    mainFrame(): frames.Frame {
      return this.frameManager.mainFrame();
    }
-@@ -664,10 +683,13 @@ export class Page extends SdkObject<PageEventMap> {
+@@ -663,10 +682,13 @@ export class Page extends SdkObject<PageEventMap> {
      const contextOptions = this.browserContext._options;
      return {
        media: this._emulatedMedia.media || 'no-override',
@@ -2366,7 +2866,7 @@ index 3d1d62714..7ae4c5cac 100644
        reducedMotion:
          this._emulatedMedia.reducedMotion !== undefined
            ? this._emulatedMedia.reducedMotion
-@@ -913,6 +935,10 @@ export class Page extends SdkObject<PageEventMap> {
+@@ -927,6 +949,10 @@ export class Page extends SdkObject<PageEventMap> {
      return this._lifecycle !== 'open';
    }
  
@@ -2377,7 +2877,7 @@ index 3d1d62714..7ae4c5cac 100644
    addWorker(workerId: string, worker: Worker) {
      this._workers.set(workerId, worker);
      this.emit(Page.Events.Worker, worker);
-@@ -1270,7 +1296,10 @@ export class PageBinding extends DisposableObject {
+@@ -1283,7 +1309,10 @@ export class PageBinding extends DisposableObject {
      try {
        assert(context.world);
        const binding = page.getBinding(name);
@@ -2413,7 +2913,7 @@ index 43b0137e7..b19728731 100644
            this._forceAbortPromise.reject(timeoutError);
            this._controller.abort(timeoutError);
 diff --git a/packages/playwright-core/src/server/recorder.ts b/packages/playwright-core/src/server/recorder.ts
-index 1ef8b79de..b0e37b2f1 100644
+index 2ec3e6fe4..e8a2602bf 100644
 --- a/packages/playwright-core/src/server/recorder.ts
 +++ b/packages/playwright-core/src/server/recorder.ts
 @@ -131,7 +131,7 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
@@ -2426,7 +2926,7 @@ index 1ef8b79de..b0e37b2f1 100644
      context.on(BrowserContext.Events.BeforeClose, () => {
        this._signalProcessor.flush();
 diff --git a/packages/playwright-core/src/server/recorder/recorderApp.ts b/packages/playwright-core/src/server/recorder/recorderApp.ts
-index 1c58b8640..3d5c15e0c 100644
+index b070d97df..9f58e95a6 100644
 --- a/packages/playwright-core/src/server/recorder/recorderApp.ts
 +++ b/packages/playwright-core/src/server/recorder/recorderApp.ts
 @@ -28,13 +28,14 @@ import { launchApp } from '../launchApp';
@@ -2460,7 +2960,7 @@ index 1c58b8640..3d5c15e0c 100644
  // Each client that records through the api gets its own app, so that clients
  // sharing the context only receive events of the recordings they started.
  export class ProgrammaticRecorderApp {
-@@ -385,7 +392,7 @@ export class ProgrammaticRecorderApp {
+@@ -387,7 +394,7 @@ export class ProgrammaticRecorderApp {
        launchOptions: { headless: false },
        contextOptions: {},
      };
@@ -2469,7 +2969,7 @@ index 1c58b8640..3d5c15e0c 100644
  
      this._listeners = [
        eventsHelper.addEventListener(recorder, RecorderEvent.ActionAdded, recordedAction => {
-@@ -395,7 +402,10 @@ export class ProgrammaticRecorderApp {
+@@ -397,7 +404,10 @@ export class ProgrammaticRecorderApp {
          // Other apps receive the same object, so keep the signals of this app separate.
          const actionInContext = { ...recordedAction, signals: [...recordedAction.signals] };
          let event: 'actionAdded' | 'actionUpdated' = 'actionAdded';
@@ -2481,7 +2981,7 @@ index 1c58b8640..3d5c15e0c 100644
            event = 'actionUpdated';
            // Signals already reported for the superseded action still belong to this one.
            actionInContext.signals.unshift(...lastAction!.signals);
-@@ -403,7 +413,8 @@ export class ProgrammaticRecorderApp {
+@@ -405,7 +415,8 @@ export class ProgrammaticRecorderApp {
          lastAction = actionInContext;
          lastActionPage = page;
          const code = languageGenerator.generateAction(actionInContext, languageGeneratorOptions);
@@ -2491,7 +2991,7 @@ index 1c58b8640..3d5c15e0c 100644
        }),
        eventsHelper.addEventListener(recorder, RecorderEvent.SignalAdded, signalInContext => {
          const page = findPageByGuid(inspectedContext, signalInContext.pageGuid);
-@@ -416,7 +427,7 @@ export class ProgrammaticRecorderApp {
+@@ -418,7 +429,7 @@ export class ProgrammaticRecorderApp {
            lastAction.signals.push(signalInContext.signal);
            code = languageGenerator.generateAction(lastAction, languageGeneratorOptions);
          }
@@ -2575,10 +3075,136 @@ index eb86831f2..b4e5000dc 100644
 +  return false;
 +}
 diff --git a/packages/playwright-core/types/types.d.ts b/packages/playwright-core/types/types.d.ts
-index 5d89ffc88..b8c0b1c82 100644
+index da546a82b..bb0e9f0a4 100644
 --- a/packages/playwright-core/types/types.d.ts
 +++ b/packages/playwright-core/types/types.d.ts
-@@ -4698,6 +4698,11 @@ export interface Page {
+@@ -134,7 +134,7 @@ export interface Page {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-evaluate-option-expression).
+    * @param options
+    */
+-  evaluate<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean }): Promise<R>;
++  evaluate<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<R>;
+   /**
+    * Returns the value of the
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-evaluate-option-expression) invocation.
+@@ -187,7 +187,7 @@ export interface Page {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-evaluate-option-expression).
+    * @param options
+    */
+-  evaluate<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean }): Promise<R>;
++  evaluate<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<R>;
+ 
+   /**
+    * Returns the value of the
+@@ -235,7 +235,7 @@ export interface Page {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-evaluate-handle-option-expression).
+    * @param options
+    */
+-  evaluateHandle<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean }): Promise<SmartHandle<R>>;
++  evaluateHandle<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+   /**
+    * Returns the value of the
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-evaluate-handle-option-expression) invocation as a
+@@ -282,7 +282,7 @@ export interface Page {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-evaluate-handle-option-expression).
+    * @param options
+    */
+-  evaluateHandle<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean }): Promise<SmartHandle<R>>;
++  evaluateHandle<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+ 
+   /**
+    * Adds a script which would be evaluated in one of the following scenarios:
+@@ -400,7 +400,7 @@ export interface Page {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-eval-on-selector-option-expression).
+    * @param options
+    */
+-  $eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], Arg, R>, arg: Arg): Promise<R>;
++  $eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** This method does not wait for the element to pass actionability checks and therefore can lead to the flaky tests.
+    * Use
+@@ -433,7 +433,7 @@ export interface Page {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-eval-on-selector-option-expression).
+    * @param options
+    */
+-  $eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, Arg, R>, arg: Arg): Promise<R>;
++  $eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** This method does not wait for the element to pass actionability checks and therefore can lead to the flaky tests.
+    * Use
+@@ -466,7 +466,7 @@ export interface Page {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-eval-on-selector-option-expression).
+    * @param options
+    */
+-  $eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], void, R>, arg?: any): Promise<R>;
++  $eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** This method does not wait for the element to pass actionability checks and therefore can lead to the flaky tests.
+    * Use
+@@ -499,7 +499,7 @@ export interface Page {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-eval-on-selector-option-expression).
+    * @param options
+    */
+-  $eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, void, R>, arg?: any): Promise<R>;
++  $eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+ 
+   /**
+    * **NOTE** In most cases,
+@@ -530,7 +530,7 @@ export interface Page {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-eval-on-selector-all-option-expression).
+    */
+-  $$eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], Arg, R>, arg: Arg): Promise<R>;
++  $$eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** In most cases,
+    * [locator.evaluateAll(pageFunction[, arg])](https://playwright.dev/docs/api/class-locator#locator-evaluate-all),
+@@ -560,7 +560,7 @@ export interface Page {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-eval-on-selector-all-option-expression).
+    */
+-  $$eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], Arg, R>, arg: Arg): Promise<R>;
++  $$eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** In most cases,
+    * [locator.evaluateAll(pageFunction[, arg])](https://playwright.dev/docs/api/class-locator#locator-evaluate-all),
+@@ -590,7 +590,7 @@ export interface Page {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-eval-on-selector-all-option-expression).
+    */
+-  $$eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], void, R>, arg?: any): Promise<R>;
++  $$eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** In most cases,
+    * [locator.evaluateAll(pageFunction[, arg])](https://playwright.dev/docs/api/class-locator#locator-evaluate-all),
+@@ -620,7 +620,7 @@ export interface Page {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-eval-on-selector-all-option-expression).
+    */
+-  $$eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], void, R>, arg?: any): Promise<R>;
++  $$eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+ 
+   /**
+    * Returns when the
+@@ -660,7 +660,7 @@ export interface Page {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-wait-for-function-option-expression).
+    * @param options
+    */
+-  waitForFunction<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: PageWaitForFunctionOptions): Promise<SmartHandle<R>>;
++  waitForFunction<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: PageWaitForFunctionOptions & { isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+   /**
+    * Returns when the
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-wait-for-function-option-expression) returns a
+@@ -699,7 +699,7 @@ export interface Page {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-page#page-wait-for-function-option-expression).
+    * @param options
+    */
+-  waitForFunction<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: PageWaitForFunctionOptions): Promise<SmartHandle<R>>;
++  waitForFunction<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: PageWaitForFunctionOptions & { isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+ 
+   /**
+    * **NOTE** Use web assertions that assert visibility or a locator-based
+@@ -4703,6 +4703,11 @@ export interface Page {
      timeout?: number;
    }): Promise<Array<string>>;
  
@@ -2590,7 +3216,7 @@ index 5d89ffc88..b8c0b1c82 100644
    /**
     * **NOTE** Use locator-based
     * [locator.setChecked(checked[, options])](https://playwright.dev/docs/api/class-locator#locator-set-checked)
-@@ -5093,6 +5098,11 @@ export interface Page {
+@@ -5098,6 +5103,11 @@ export interface Page {
      trial?: boolean;
    }): Promise<void>;
  
@@ -2602,7 +3228,7 @@ index 5d89ffc88..b8c0b1c82 100644
    /**
     * **NOTE** Use locator-based
     * [locator.textContent([options])](https://playwright.dev/docs/api/class-locator#locator-text-content) instead. Read
-@@ -5860,6 +5870,11 @@ export interface Page {
+@@ -5869,6 +5879,11 @@ export interface Page {
  
    mouse: Mouse;
  
@@ -2614,7 +3240,133 @@ index 5d89ffc88..b8c0b1c82 100644
    /**
     * API testing helper associated with this page. This method returns the same instance as
     * [browserContext.request](https://playwright.dev/docs/api/class-browsercontext#browser-context-request) on the
-@@ -7380,6 +7395,11 @@ export interface Frame {
+@@ -6013,7 +6028,7 @@ export interface Frame {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-evaluate-option-expression).
+    * @param options
+    */
+-  evaluate<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean }): Promise<R>;
++  evaluate<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<R>;
+   /**
+    * Returns the return value of
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-evaluate-option-expression).
+@@ -6062,7 +6077,7 @@ export interface Frame {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-evaluate-option-expression).
+    * @param options
+    */
+-  evaluate<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean }): Promise<R>;
++  evaluate<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<R>;
+ 
+   /**
+    * Returns the return value of
+@@ -6112,7 +6127,7 @@ export interface Frame {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-evaluate-handle-option-expression).
+    * @param options
+    */
+-  evaluateHandle<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean }): Promise<SmartHandle<R>>;
++  evaluateHandle<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+   /**
+    * Returns the return value of
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-evaluate-handle-option-expression) as a
+@@ -6161,7 +6176,7 @@ export interface Frame {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-evaluate-handle-option-expression).
+    * @param options
+    */
+-  evaluateHandle<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean }): Promise<SmartHandle<R>>;
++  evaluateHandle<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+ 
+   /**
+    * **NOTE** Use locator-based [frame.locator(selector[, options])](https://playwright.dev/docs/api/class-frame#frame-locator)
+@@ -6255,7 +6270,7 @@ export interface Frame {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-eval-on-selector-option-expression).
+    * @param options
+    */
+-  $eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], Arg, R>, arg: Arg): Promise<R>;
++  $eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** This method does not wait for the element to pass the actionability checks and therefore can lead to the flaky
+    * tests. Use
+@@ -6288,7 +6303,7 @@ export interface Frame {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-eval-on-selector-option-expression).
+    * @param options
+    */
+-  $eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, Arg, R>, arg: Arg): Promise<R>;
++  $eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** This method does not wait for the element to pass the actionability checks and therefore can lead to the flaky
+    * tests. Use
+@@ -6321,7 +6336,7 @@ export interface Frame {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-eval-on-selector-option-expression).
+    * @param options
+    */
+-  $eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], void, R>, arg?: any): Promise<R>;
++  $eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** This method does not wait for the element to pass the actionability checks and therefore can lead to the flaky
+    * tests. Use
+@@ -6354,7 +6369,7 @@ export interface Frame {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-eval-on-selector-option-expression).
+    * @param options
+    */
+-  $eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, void, R>, arg?: any): Promise<R>;
++  $eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+ 
+   /**
+    * **NOTE** In most cases,
+@@ -6385,7 +6400,7 @@ export interface Frame {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-eval-on-selector-all-option-expression).
+    */
+-  $$eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], Arg, R>, arg: Arg): Promise<R>;
++  $$eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** In most cases,
+    * [locator.evaluateAll(pageFunction[, arg])](https://playwright.dev/docs/api/class-locator#locator-evaluate-all),
+@@ -6415,7 +6430,7 @@ export interface Frame {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-eval-on-selector-all-option-expression).
+    */
+-  $$eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], Arg, R>, arg: Arg): Promise<R>;
++  $$eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** In most cases,
+    * [locator.evaluateAll(pageFunction[, arg])](https://playwright.dev/docs/api/class-locator#locator-evaluate-all),
+@@ -6445,7 +6460,7 @@ export interface Frame {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-eval-on-selector-all-option-expression).
+    */
+-  $$eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], void, R>, arg?: any): Promise<R>;
++  $$eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** In most cases,
+    * [locator.evaluateAll(pageFunction[, arg])](https://playwright.dev/docs/api/class-locator#locator-evaluate-all),
+@@ -6475,7 +6490,7 @@ export interface Frame {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-eval-on-selector-all-option-expression).
+    */
+-  $$eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], void, R>, arg?: any): Promise<R>;
++  $$eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+ 
+   /**
+    * Returns when the
+@@ -6513,7 +6528,7 @@ export interface Frame {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-wait-for-function-option-expression).
+    * @param options
+    */
+-  waitForFunction<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: PageWaitForFunctionOptions): Promise<SmartHandle<R>>;
++  waitForFunction<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: PageWaitForFunctionOptions & { isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+   /**
+    * Returns when the
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-wait-for-function-option-expression) returns a
+@@ -6550,7 +6565,7 @@ export interface Frame {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-frame#frame-wait-for-function-option-expression).
+    * @param options
+    */
+-  waitForFunction<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: PageWaitForFunctionOptions): Promise<SmartHandle<R>>;
++  waitForFunction<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: PageWaitForFunctionOptions & { isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+ 
+   /**
+    * **NOTE** Use web assertions that assert visibility or a locator-based
+@@ -7390,6 +7405,11 @@ export interface Frame {
     */
    frameElement(): Promise<ElementHandle>;
  
@@ -2626,7 +3378,7 @@ index 5d89ffc88..b8c0b1c82 100644
    /**
     * When working with iframes, you can create a frame locator that will enter the iframe and allow selecting elements
     * in that iframe.
-@@ -10333,6 +10353,12 @@ export interface BrowserContext {
+@@ -10348,6 +10368,12 @@ export interface BrowserContext {
     */
    exposeFunction(name: string, callback: Function): Promise<Disposable>;
  
@@ -2639,36 +3391,201 @@ index 5d89ffc88..b8c0b1c82 100644
    /**
     * Grants specified permissions to the browser context. Only grants corresponding permissions to the given origin if
     * specified.
-@@ -10385,8 +10411,16 @@ export interface BrowserContext {
- 
-   /**
-    * Creates a new page in the browser context.
-+   * @param options
-    */
--  newPage(): Promise<Page>;
-+  newPage(options?: {
+@@ -10407,6 +10433,13 @@ export interface BrowserContext {
+      * Whether to open the page in the background, without selecting it and bringing it to front. Defaults to `false`.
+      */
+     background?: boolean;
++
 +    /**
 +     * Playwriter only: the relay closes the tab once its session was idle for this many milliseconds (minimum 1000). A
 +     * CLI session is idle while no execute runs, an SDK session while no process is connected. `handoff` on the page
 +     * keeps it open.
 +     */
 +    idleTimeoutMs?: number;
-+  }): Promise<Page>;
+   }): Promise<Page>;
  
    /**
-    * Returns all open pages in the context.
-@@ -11299,8 +11333,8 @@ export interface Browser {
-    * This is a convenience API that should only be used for the single-page scenarios and short snippets. Production
-    * code and testing frameworks should explicitly create
-    * [browser.newContext([options])](https://playwright.dev/docs/api/class-browser#browser-new-context) followed by the
--   * [browserContext.newPage()](https://playwright.dev/docs/api/class-browsercontext#browser-context-new-page) to
--   * control their exact life times.
-+   * [browserContext.newPage([options])](https://playwright.dev/docs/api/class-browsercontext#browser-context-new-page)
-+   * to control their exact life times.
+@@ -11987,7 +12020,7 @@ export interface Worker {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-worker#worker-evaluate-option-expression).
+    */
+-  evaluate<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg): Promise<R>;
++  evaluate<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * Returns the return value of
+    * [`pageFunction`](https://playwright.dev/docs/api/class-worker#worker-evaluate-option-expression).
+@@ -12008,7 +12041,7 @@ export interface Worker {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-worker#worker-evaluate-option-expression).
+    */
+-  evaluate<R>(pageFunction: PageFunction<void, R>, arg?: any): Promise<R>;
++  evaluate<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+ 
+   /**
+    * Returns the return value of
+@@ -12031,7 +12064,7 @@ export interface Worker {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-worker#worker-evaluate-handle-option-expression).
+    */
+-  evaluateHandle<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg): Promise<SmartHandle<R>>;
++  evaluateHandle<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+   /**
+    * Returns the return value of
+    * [`pageFunction`](https://playwright.dev/docs/api/class-worker#worker-evaluate-handle-option-expression) as a
+@@ -12053,7 +12086,7 @@ export interface Worker {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-worker#worker-evaluate-handle-option-expression).
+    */
+-  evaluateHandle<R>(pageFunction: PageFunction<void, R>, arg?: any): Promise<SmartHandle<R>>;
++  evaluateHandle<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+   /**
+    * Emitted when this dedicated [WebWorker](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API) is
+    * terminated.
+@@ -12175,7 +12208,7 @@ export interface JSHandle<T = any> {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-evaluate-option-expression).
     * @param options
     */
-   newPage(options?: {
-@@ -16859,6 +16893,11 @@ export interface Locator {
+-  evaluate<R, Arg, O extends T = T>(pageFunction: PageFunctionOn<O, Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean }): Promise<R>;
++  evaluate<R, Arg, O extends T = T>(pageFunction: PageFunctionOn<O, Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<R>;
+   /**
+    * Returns the return value of
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-evaluate-option-expression).
+@@ -12198,7 +12231,7 @@ export interface JSHandle<T = any> {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-evaluate-option-expression).
+    * @param options
+    */
+-  evaluate<R, O extends T = T>(pageFunction: PageFunctionOn<O, void, R>, arg?: any, options?: { exposeFunctions?: boolean }): Promise<R>;
++  evaluate<R, O extends T = T>(pageFunction: PageFunctionOn<O, void, R>, arg?: any, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<R>;
+ 
+   /**
+    * Returns the return value of
+@@ -12222,7 +12255,7 @@ export interface JSHandle<T = any> {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-evaluate-handle-option-expression).
+    * @param options
+    */
+-  evaluateHandle<R, Arg, O extends T = T>(pageFunction: PageFunctionOn<O, Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean }): Promise<SmartHandle<R>>;
++  evaluateHandle<R, Arg, O extends T = T>(pageFunction: PageFunctionOn<O, Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+   /**
+    * Returns the return value of
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-evaluate-handle-option-expression)
+@@ -12245,7 +12278,7 @@ export interface JSHandle<T = any> {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-evaluate-handle-option-expression).
+    * @param options
+    */
+-  evaluateHandle<R, O extends T = T>(pageFunction: PageFunctionOn<O, void, R>, arg?: any, options?: { exposeFunctions?: boolean }): Promise<SmartHandle<R>>;
++  evaluateHandle<R, O extends T = T>(pageFunction: PageFunctionOn<O, void, R>, arg?: any, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+ 
+   /**
+    * Returns a JSON representation of the object. If the object has a `toJSON` function, it **will not be called**.
+@@ -12590,7 +12623,7 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-eval-on-selector-option-expression).
+    */
+-  $eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], Arg, R>, arg: Arg): Promise<R>;
++  $eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** This method does not wait for the element to pass actionability checks and therefore can lead to the flaky tests.
+    * Use
+@@ -12624,7 +12657,7 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-eval-on-selector-option-expression).
+    */
+-  $eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, Arg, R>, arg: Arg): Promise<R>;
++  $eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** This method does not wait for the element to pass actionability checks and therefore can lead to the flaky tests.
+    * Use
+@@ -12658,7 +12691,7 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-eval-on-selector-option-expression).
+    */
+-  $eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], void, R>, arg?: any): Promise<R>;
++  $eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** This method does not wait for the element to pass actionability checks and therefore can lead to the flaky tests.
+    * Use
+@@ -12692,7 +12725,7 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-eval-on-selector-option-expression).
+    */
+-  $eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, void, R>, arg?: any): Promise<R>;
++  $eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+ 
+   /**
+    * **NOTE** In most cases,
+@@ -12734,7 +12767,7 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-eval-on-selector-all-option-expression).
+    */
+-  $$eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], Arg, R>, arg: Arg): Promise<R>;
++  $$eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** In most cases,
+    * [locator.evaluateAll(pageFunction[, arg])](https://playwright.dev/docs/api/class-locator#locator-evaluate-all),
+@@ -12775,7 +12808,7 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-eval-on-selector-all-option-expression).
+    */
+-  $$eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], Arg, R>, arg: Arg): Promise<R>;
++  $$eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** In most cases,
+    * [locator.evaluateAll(pageFunction[, arg])](https://playwright.dev/docs/api/class-locator#locator-evaluate-all),
+@@ -12816,7 +12849,7 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-eval-on-selector-all-option-expression).
+    */
+-  $$eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], void, R>, arg?: any): Promise<R>;
++  $$eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * **NOTE** In most cases,
+    * [locator.evaluateAll(pageFunction[, arg])](https://playwright.dev/docs/api/class-locator#locator-evaluate-all),
+@@ -12857,7 +12890,7 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-elementhandle#element-handle-eval-on-selector-all-option-expression).
+    */
+-  $$eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], void, R>, arg?: any): Promise<R>;
++  $$eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+ 
+   /**
+    * **NOTE** Use web assertions that assert visibility or a locator-based
+@@ -14432,7 +14465,7 @@ export interface Locator {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-locator#locator-evaluate-option-expression).
+    * @param options
+    */
+-  evaluate<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, R>, arg?: Arg, options?: { timeout?: number, signal?: AbortSignal, exposeFunctions?: boolean }): Promise<R>;
++  evaluate<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, R>, arg?: Arg, options?: { timeout?: number, signal?: AbortSignal, exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<R>;
+   /**
+    * Execute JavaScript code in the page, taking the matching element as an argument, and return a
+    * [JSHandle](https://playwright.dev/docs/api/class-jshandle) with the result.
+@@ -14466,7 +14499,7 @@ export interface Locator {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-locator#locator-evaluate-handle-option-expression).
+    * @param options
+    */
+-  evaluateHandle<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, R>, arg?: Arg, options?: { timeout?: number, signal?: AbortSignal, exposeFunctions?: boolean }): Promise<SmartHandle<R>>;
++  evaluateHandle<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, R>, arg?: Arg, options?: { timeout?: number, signal?: AbortSignal, exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+   /**
+    * Execute JavaScript code in the page, taking all matching elements as an argument.
+    *
+@@ -14494,7 +14527,7 @@ export interface Locator {
+    * @param arg Optional argument to pass to
+    * [`pageFunction`](https://playwright.dev/docs/api/class-locator#locator-evaluate-all-option-expression).
+    */
+-  evaluateAll<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E[], Arg, R>, arg?: Arg): Promise<R>;
++  evaluateAll<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E[], Arg, R>, arg?: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
+   /**
+    * Returns when
+    * [`pageFunction`](https://playwright.dev/docs/api/class-locator#locator-wait-for-function-option-expression) returns
+@@ -14534,7 +14567,7 @@ export interface Locator {
+    * [`pageFunction`](https://playwright.dev/docs/api/class-locator#locator-wait-for-function-option-expression).
+    * @param options
+    */
+-  waitForFunction<Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, any>, arg?: Arg, options?: { timeout?: number, signal?: AbortSignal }): Promise<void>;
++  waitForFunction<Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, any>, arg?: Arg, options?: { timeout?: number, signal?: AbortSignal, isolatedContext?: boolean }): Promise<void>;
+   /**
+    * **NOTE** Always prefer using [Locator](https://playwright.dev/docs/api/class-locator)s and web assertions over
+    * [ElementHandle](https://playwright.dev/docs/api/class-elementhandle)s because latter are inherently racy.
+@@ -16938,6 +16971,11 @@ export interface Locator {
      timeout?: number;
    }): Promise<Array<string>>;
  
@@ -2680,7 +3597,7 @@ index 5d89ffc88..b8c0b1c82 100644
    /**
     * This method waits for [actionability](https://playwright.dev/docs/actionability) checks, then focuses the element and selects all its
     * text content.
-@@ -17565,6 +17604,21 @@ export interface BrowserType<Unused = {}> {
+@@ -17707,6 +17745,21 @@ export interface BrowserType<Unused = {}> {
     * @param options
     */
    connect(options: ConnectOptions & { wsEndpoint?: string }): Promise<Browser>;
@@ -2702,7 +3619,7 @@ index 5d89ffc88..b8c0b1c82 100644
    /**
     * A path where Playwright expects to find a bundled browser executable.
     */
-@@ -19448,6 +19502,13 @@ export type AndroidKey =
+@@ -19654,6 +19707,13 @@ export type AndroidKey =
  export const _electron: Electron;
  export const _android: Android;
  
@@ -2717,20 +3634,19 @@ index 5d89ffc88..b8c0b1c82 100644
  export {};
  
 diff --git a/packages/protocol/spec/browserContext.yml b/packages/protocol/spec/browserContext.yml
-index 306f757a9..2052df63d 100644
+index d9b7027a9..a1f48beff 100644
 --- a/packages/protocol/spec/browserContext.yml
 +++ b/packages/protocol/spec/browserContext.yml
-@@ -99,6 +99,9 @@ BrowserContext:
- 
-     newPage:
+@@ -101,6 +101,8 @@ BrowserContext:
        title: Create page
-+      parameters:
+       parameters:
+         background: boolean?
 +        # playwriter: the relay closes the tab after its session was idle this long
 +        idleTimeoutMs: int?
        returns:
          page: Page
  
-@@ -252,6 +255,14 @@ BrowserContext:
+@@ -254,6 +256,14 @@ BrowserContext:
        returns:
          session: CDPSession
  
@@ -2745,7 +3661,7 @@ index 306f757a9..2052df63d 100644
      createTempFiles:
        internal: true
        parameters:
-@@ -441,3 +452,11 @@ BrowserContext:
+@@ -443,3 +453,11 @@ BrowserContext:
          data: json
          page: Page
          code: string
@@ -2758,7 +3674,7 @@ index 306f757a9..2052df63d 100644
 +              type: array
 +              items: string
 diff --git a/packages/protocol/spec/frame.yml b/packages/protocol/spec/frame.yml
-index d936a765f..353dcf05c 100644
+index 71afb8de3..36f424ff1 100644
 --- a/packages/protocol/spec/frame.yml
 +++ b/packages/protocol/spec/frame.yml
 @@ -3,6 +3,7 @@ Frame:
@@ -2770,7 +3686,7 @@ index d936a765f..353dcf05c 100644
      loadStates:
        type: array
 diff --git a/packages/protocol/spec/page.yml b/packages/protocol/spec/page.yml
-index be58094eb..01048b4e4 100644
+index f0cf0e720..4f76b478a 100644
 --- a/packages/protocol/spec/page.yml
 +++ b/packages/protocol/spec/page.yml
 @@ -25,6 +25,8 @@ Page:
@@ -2782,7 +3698,7 @@ index be58094eb..01048b4e4 100644
  
    commands:
  
-@@ -721,6 +723,16 @@ Page:
+@@ -726,6 +728,16 @@ Page:
            - local
            - session
  
@@ -2799,7 +3715,7 @@ index be58094eb..01048b4e4 100644
    events:
  
      bindingCall:
-@@ -782,6 +794,26 @@ Page:
+@@ -787,6 +799,26 @@ Page:
        parameters:
          webSocket: WebSocket
  
@@ -2827,151 +3743,174 @@ index be58094eb..01048b4e4 100644
        parameters:
          worker: Worker
 diff --git a/packages/protocol/src/validator.ts b/packages/protocol/src/validator.ts
-index 4b7dbdbbf..8200c3c53 100644
+index 779cffeb4..f8aeb90b1 100644
 --- a/packages/protocol/src/validator.ts
 +++ b/packages/protocol/src/validator.ts
-@@ -205,6 +205,7 @@ scheme.AndroidDeviceLaunchBrowserParams = tObject({
-   serviceWorkers: tOptional(tEnum(['allow', 'block'])),
-   selectorEngines: tOptional(tArray(tType('SelectorEngine'))),
-   testIdAttributeName: tOptional(tString),
-+  focusControl: tOptional(tBoolean),
-   pkg: tOptional(tString),
-   args: tOptional(tArray(tString)),
-   proxy: tOptional(tObject({
-@@ -515,6 +516,7 @@ scheme.BrowserNewContextParams = tObject({
-   serviceWorkers: tOptional(tEnum(['allow', 'block'])),
-   selectorEngines: tOptional(tArray(tType('SelectorEngine'))),
-   testIdAttributeName: tOptional(tString),
-+  focusControl: tOptional(tBoolean),
-   proxy: tOptional(tObject({
+@@ -216,6 +216,7 @@ scheme.AndroidDeviceLaunchBrowserParams = tObject({}, {
+   serviceWorkers: tEnum(['allow', 'block']),
+   selectorEngines: tArray(tType('SelectorEngine')),
+   testIdAttributeName: tString,
++  focusControl: tBoolean,
+   pkg: tString,
+   args: tArray(tString),
+   proxy: tObject({
+@@ -537,6 +538,7 @@ scheme.BrowserNewContextParams = tObject({}, {
+   serviceWorkers: tEnum(['allow', 'block']),
+   selectorEngines: tArray(tType('SelectorEngine')),
+   testIdAttributeName: tString,
++  focusControl: tBoolean,
+   proxy: tObject({
      server: tString,
-     bypass: tOptional(tString),
-@@ -594,6 +596,7 @@ scheme.BrowserNewContextForReuseParams = tObject({
-   serviceWorkers: tOptional(tEnum(['allow', 'block'])),
-   selectorEngines: tOptional(tArray(tType('SelectorEngine'))),
-   testIdAttributeName: tOptional(tString),
-+  focusControl: tOptional(tBoolean),
-   proxy: tOptional(tObject({
+   }, {
+@@ -620,6 +622,7 @@ scheme.BrowserNewContextForReuseParams = tObject({}, {
+   serviceWorkers: tEnum(['allow', 'block']),
+   selectorEngines: tArray(tType('SelectorEngine')),
+   testIdAttributeName: tString,
++  focusControl: tBoolean,
+   proxy: tObject({
      server: tString,
-     bypass: tOptional(tString),
-@@ -695,6 +698,7 @@ scheme.BrowserContextInitializer = tObject({
-     serviceWorkers: tOptional(tEnum(['allow', 'block'])),
-     selectorEngines: tOptional(tArray(tType('SelectorEngine'))),
-     testIdAttributeName: tOptional(tString),
-+    focusControl: tOptional(tBoolean),
+   }, {
+@@ -725,6 +728,7 @@ scheme.BrowserContextInitializer = tObject({
+     serviceWorkers: tEnum(['allow', 'block']),
+     selectorEngines: tArray(tType('SelectorEngine')),
+     testIdAttributeName: tString,
++    focusControl: tBoolean,
    }),
  });
  scheme.BrowserContextBindingCallEvent = tObject({
-@@ -766,6 +770,10 @@ scheme.BrowserContextRecorderEventEvent = tObject({
+@@ -801,6 +805,12 @@ scheme.BrowserContextRecorderEventEvent = tObject({
    data: tAny,
    page: tChannel(['Page']),
    code: tString,
-+  frame: tOptional(tObject({
-+    pageAlias: tOptional(tString),
++}, {
++  frame: tObject({
 +    framePath: tArray(tString),
-+  })),
++  }, {
++    pageAlias: tString,
++  }),
  });
  scheme.BrowserContextAddCookiesParams = tObject({
    cookies: tArray(tType('SetNetworkCookie')),
-@@ -813,7 +821,9 @@ scheme.BrowserContextGrantPermissionsParams = tObject({
-   origin: tOptional(tString),
- });
+@@ -852,6 +862,7 @@ scheme.BrowserContextGrantPermissionsParams = tObject({
  scheme.BrowserContextGrantPermissionsResult = tOptional(tObject({}));
--scheme.BrowserContextNewPageParams = tOptional(tObject({}));
-+scheme.BrowserContextNewPageParams = tObject({
-+  idleTimeoutMs: tOptional(tInt),
-+});
+ scheme.BrowserContextNewPageParams = tObject({}, {
+   background: tBoolean,
++  idleTimeoutMs: tInt,
+ });
  scheme.BrowserContextNewPageResult = tObject({
    page: tChannel(['Page']),
- });
-@@ -912,6 +922,13 @@ scheme.BrowserContextNewCDPSessionParams = tObject({
+@@ -953,6 +964,13 @@ scheme.BrowserContextNewCDPSessionParams = tObject({}, {
  scheme.BrowserContextNewCDPSessionResult = tObject({
    session: tChannel(['CDPSession']),
  });
-+scheme.BrowserContextGetExistingCDPSessionParams = tObject({
-+  page: tOptional(tChannel(['Page'])),
-+  frame: tOptional(tChannel(['Frame'])),
++scheme.BrowserContextGetExistingCDPSessionParams = tObject({}, {
++  page: tChannel(['Page']),
++  frame: tChannel(['Frame']),
 +});
 +scheme.BrowserContextGetExistingCDPSessionResult = tObject({
 +  session: tChannel(['CDPSession']),
 +});
  scheme.BrowserContextCreateTempFilesParams = tObject({
-   rootDirName: tOptional(tString),
    items: tArray(tObject({
-@@ -1102,6 +1119,7 @@ scheme.BrowserTypeLaunchPersistentContextParams = tObject({
-   serviceWorkers: tOptional(tEnum(['allow', 'block'])),
-   selectorEngines: tOptional(tArray(tType('SelectorEngine'))),
-   testIdAttributeName: tOptional(tString),
-+  focusControl: tOptional(tBoolean),
-   userDataDir: tString,
-   slowMo: tOptional(tFloat),
+     name: tString,
+@@ -1154,6 +1172,7 @@ scheme.BrowserTypeLaunchPersistentContextParams = tObject({
+   serviceWorkers: tEnum(['allow', 'block']),
+   selectorEngines: tArray(tType('SelectorEngine')),
+   testIdAttributeName: tString,
++  focusControl: tBoolean,
+   slowMo: tFloat,
  });
-@@ -1248,6 +1266,7 @@ scheme.ElectronApplicationUpdateSubscriptionResult = tOptional(tObject({}));
+ scheme.BrowserTypeLaunchPersistentContextResult = tObject({
+@@ -1304,6 +1323,7 @@ scheme.ElectronApplicationUpdateSubscriptionResult = tOptional(tObject({}));
  scheme.FrameInitializer = tObject({
    url: tString,
    name: tString,
 +  frameId: tString,
-   parentFrame: tOptional(tChannel(['Frame'])),
    loadStates: tArray(tType('LifecycleEvent')),
+ }, {
+   parentFrame: tChannel(['Frame']),
+@@ -1328,6 +1348,7 @@ scheme.FrameEvalOnSelectorParams = tObject({
+ }, {
+   strict: tBoolean,
+   isFunction: tBoolean,
++  isolatedContext: tBoolean,
  });
-@@ -1278,6 +1297,7 @@ scheme.FrameEvalOnSelectorAllParams = tObject({
-   expression: tString,
-   isFunction: tOptional(tBoolean),
+ scheme.FrameEvalOnSelectorResult = tObject({
+   value: tType('SerializedValue'),
+@@ -1338,6 +1359,7 @@ scheme.FrameEvalOnSelectorAllParams = tObject({
    arg: tType('SerializedArgument'),
-+  isolatedContext: tOptional(tBoolean),
+ }, {
+   isFunction: tBoolean,
++  isolatedContext: tBoolean,
  });
  scheme.FrameEvalOnSelectorAllResult = tObject({
    value: tType('SerializedValue'),
-@@ -1403,6 +1423,7 @@ scheme.FrameEvaluateExpressionParams = tObject({
-   expression: tString,
-   isFunction: tOptional(tBoolean),
+@@ -1472,6 +1494,7 @@ scheme.FrameEvaluateExpressionParams = tObject({
    arg: tType('SerializedArgument'),
-+  isolatedContext: tOptional(tBoolean),
+ }, {
+   isFunction: tBoolean,
++  isolatedContext: tBoolean,
  });
  scheme.FrameEvaluateExpressionResult = tObject({
    value: tType('SerializedValue'),
-@@ -1411,6 +1432,7 @@ scheme.FrameEvaluateExpressionHandleParams = tObject({
-   expression: tString,
-   isFunction: tOptional(tBoolean),
+@@ -1481,6 +1504,7 @@ scheme.FrameEvaluateExpressionHandleParams = tObject({
    arg: tType('SerializedArgument'),
-+  isolatedContext: tOptional(tBoolean),
+ }, {
+   isFunction: tBoolean,
++  isolatedContext: tBoolean,
  });
  scheme.FrameEvaluateExpressionHandleResult = tObject({
    handle: tChannel(['ElementHandle', 'JSHandle']),
-@@ -1714,6 +1736,7 @@ scheme.JSHandleEvaluateExpressionParams = tObject({
-   expression: tString,
-   isFunction: tOptional(tBoolean),
+@@ -1744,6 +1768,7 @@ scheme.FrameWaitForFunctionParams = tObject({
+   pollingInterval: tFloat,
+   selector: tString,
+   strict: tBoolean,
++  isolatedContext: tBoolean,
+ });
+ scheme.FrameWaitForFunctionResult = tObject({}, {
+   handle: tChannel(['ElementHandle', 'JSHandle']),
+@@ -1816,6 +1841,7 @@ scheme.JSHandleEvaluateExpressionParams = tObject({
    arg: tType('SerializedArgument'),
-+  isolatedContext: tOptional(tBoolean),
+ }, {
+   isFunction: tBoolean,
++  isolatedContext: tBoolean,
  });
  scheme.ElementHandleEvaluateExpressionParams = tType('JSHandleEvaluateExpressionParams');
  scheme.JSHandleEvaluateExpressionResult = tObject({
-@@ -1724,6 +1747,7 @@ scheme.JSHandleEvaluateExpressionHandleParams = tObject({
-   expression: tString,
-   isFunction: tOptional(tBoolean),
+@@ -1827,6 +1853,7 @@ scheme.JSHandleEvaluateExpressionHandleParams = tObject({
    arg: tType('SerializedArgument'),
-+  isolatedContext: tOptional(tBoolean),
+ }, {
+   isFunction: tBoolean,
++  isolatedContext: tBoolean,
  });
  scheme.ElementHandleEvaluateExpressionHandleParams = tType('JSHandleEvaluateExpressionHandleParams');
  scheme.JSHandleEvaluateExpressionHandleResult = tObject({
-@@ -2154,6 +2178,7 @@ scheme.RouteContinueParams = tObject({
-   headers: tOptional(tArray(tType('NameValue'))),
-   postData: tOptional(tBinary),
-   isFallback: tBoolean,
-+  patchrightInitScript: tOptional(tBoolean),
+@@ -1866,6 +1893,7 @@ scheme.ElementHandleEvalOnSelectorParams = tObject({
+ }, {
+   strict: tBoolean,
+   isFunction: tBoolean,
++  isolatedContext: tBoolean,
  });
- scheme.RouteContinueResult = tOptional(tObject({}));
- scheme.RouteFulfillParams = tObject({
-@@ -2297,6 +2322,8 @@ scheme.PageInitializer = tObject({
-   isClosed: tBoolean,
-   opener: tOptional(tChannel(['Page'])),
-   video: tOptional(tChannel(['Artifact'])),
-+  targetId: tOptional(tString),
-+  sessionId: tOptional(tString),
+ scheme.ElementHandleEvalOnSelectorResult = tObject({
+   value: tType('SerializedValue'),
+@@ -1876,6 +1904,7 @@ scheme.ElementHandleEvalOnSelectorAllParams = tObject({
+   arg: tType('SerializedArgument'),
+ }, {
+   isFunction: tBoolean,
++  isolatedContext: tBoolean,
+ });
+ scheme.ElementHandleEvalOnSelectorAllResult = tObject({
+   value: tType('SerializedValue'),
+@@ -2426,6 +2455,8 @@ scheme.PageInitializer = tObject({
+   }),
+   opener: tChannel(['Page']),
+   video: tChannel(['Artifact']),
++  targetId: tString,
++  sessionId: tString,
  });
  scheme.PageBindingCallEvent = tObject({
    binding: tChannel(['BindingCall']),
-@@ -2343,6 +2370,13 @@ scheme.PageWebSocketRouteEvent = tObject({
+@@ -2472,6 +2503,13 @@ scheme.PageWebSocketRouteEvent = tObject({
  scheme.PageWebSocketEvent = tObject({
    webSocket: tChannel(['WebSocket']),
  });
@@ -2985,7 +3924,7 @@ index 4b7dbdbbf..8200c3c53 100644
  scheme.PageWorkerEvent = tObject({
    worker: tChannel(['Worker']),
  });
-@@ -2741,6 +2775,14 @@ scheme.PageWebStorageClearParams = tObject({
+@@ -2883,6 +2921,14 @@ scheme.PageWebStorageClearParams = tObject({
    kind: tEnum(['local', 'session']),
  });
  scheme.PageWebStorageClearResult = tOptional(tObject({}));
@@ -3000,19 +3939,19 @@ index 4b7dbdbbf..8200c3c53 100644
  scheme.RootInitializer = tOptional(tObject({}));
  scheme.RootInitializeParams = tObject({
    sdkLanguage: tType('SDKLanguage'),
-@@ -3222,6 +3264,7 @@ scheme.WorkerEvaluateExpressionParams = tObject({
-   expression: tString,
-   isFunction: tOptional(tBoolean),
+@@ -3392,6 +3438,7 @@ scheme.WorkerEvaluateExpressionParams = tObject({
    arg: tType('SerializedArgument'),
-+  isolatedContext: tOptional(tBoolean),
+ }, {
+   isFunction: tBoolean,
++  isolatedContext: tBoolean,
  });
  scheme.WorkerEvaluateExpressionResult = tObject({
    value: tType('SerializedValue'),
-@@ -3230,6 +3273,7 @@ scheme.WorkerEvaluateExpressionHandleParams = tObject({
-   expression: tString,
-   isFunction: tOptional(tBoolean),
+@@ -3401,6 +3448,7 @@ scheme.WorkerEvaluateExpressionHandleParams = tObject({
    arg: tType('SerializedArgument'),
-+  isolatedContext: tOptional(tBoolean),
+ }, {
+   isFunction: tBoolean,
++  isolatedContext: tBoolean,
  });
  scheme.WorkerEvaluateExpressionHandleResult = tObject({
    handle: tChannel(['ElementHandle', 'JSHandle']),
@@ -3031,9 +3970,166 @@ index b5860167b..f09a6185b 100644
  const asyncLocalStorage = new AsyncLocalStorage<Zone | undefined>();
  
 diff --git a/utils/generate_types/overrides.d.ts b/utils/generate_types/overrides.d.ts
-index 7f802f637..7ef665f92 100644
+index 31e2b6a61..24d4fd30d 100644
 --- a/utils/generate_types/overrides.d.ts
 +++ b/utils/generate_types/overrides.d.ts
+@@ -38,11 +38,11 @@ type ZodSchema = ZodTypeAny | z3.ZodTypeAny;
+ type InferZodSchema<T extends ZodSchema> = T extends z3.ZodTypeAny ? z3.infer<T> : T extends ZodTypeAny ? z.infer<T> : never;
+ 
+ export interface Page {
+-  evaluate<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean }): Promise<R>;
+-  evaluate<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean }): Promise<R>;
++  evaluate<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<R>;
++  evaluate<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<R>;
+ 
+-  evaluateHandle<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean }): Promise<SmartHandle<R>>;
+-  evaluateHandle<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean }): Promise<SmartHandle<R>>;
++  evaluateHandle<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<SmartHandle<R>>;
++  evaluateHandle<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+ 
+   addInitScript<Arg>(script: PageFunction<Arg, any> | { path?: string, content?: string }, arg?: Arg, options?: { exposeFunctions?: boolean }): Promise<Disposable>;
+ 
+@@ -52,18 +52,18 @@ export interface Page {
+   $$<K extends keyof HTMLElementTagNameMap>(selector: K): Promise<ElementHandleForTag<K>[]>;
+   $$(selector: string): Promise<ElementHandle<SVGElement | HTMLElement>[]>;
+ 
+-  $eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], Arg, R>, arg: Arg): Promise<R>;
+-  $eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, Arg, R>, arg: Arg): Promise<R>;
+-  $eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], void, R>, arg?: any): Promise<R>;
+-  $eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, void, R>, arg?: any): Promise<R>;
++  $eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
++  $eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
++  $eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
++  $eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+ 
+-  $$eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], Arg, R>, arg: Arg): Promise<R>;
+-  $$eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], Arg, R>, arg: Arg): Promise<R>;
+-  $$eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], void, R>, arg?: any): Promise<R>;
+-  $$eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], void, R>, arg?: any): Promise<R>;
++  $$eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
++  $$eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
++  $$eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
++  $$eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+ 
+-  waitForFunction<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: PageWaitForFunctionOptions): Promise<SmartHandle<R>>;
+-  waitForFunction<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: PageWaitForFunctionOptions): Promise<SmartHandle<R>>;
++  waitForFunction<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: PageWaitForFunctionOptions & { isolatedContext?: boolean }): Promise<SmartHandle<R>>;
++  waitForFunction<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: PageWaitForFunctionOptions & { isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+ 
+   waitForSelector<K extends keyof HTMLElementTagNameMap>(selector: K, options?: PageWaitForSelectorOptionsNotHidden): Promise<ElementHandleForTag<K>>;
+   waitForSelector(selector: string, options?: PageWaitForSelectorOptionsNotHidden): Promise<ElementHandle<SVGElement | HTMLElement>>;
+@@ -85,11 +85,11 @@ export interface Page {
+ }
+ 
+ export interface Frame {
+-  evaluate<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean }): Promise<R>;
+-  evaluate<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean }): Promise<R>;
++  evaluate<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<R>;
++  evaluate<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<R>;
+ 
+-  evaluateHandle<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean }): Promise<SmartHandle<R>>;
+-  evaluateHandle<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean }): Promise<SmartHandle<R>>;
++  evaluateHandle<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<SmartHandle<R>>;
++  evaluateHandle<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+ 
+   $<K extends keyof HTMLElementTagNameMap>(selector: K, options?: { strict: boolean }): Promise<ElementHandleForTag<K> | null>;
+   $(selector: string, options?: { strict: boolean }): Promise<ElementHandle<SVGElement | HTMLElement> | null>;
+@@ -97,18 +97,18 @@ export interface Frame {
+   $$<K extends keyof HTMLElementTagNameMap>(selector: K): Promise<ElementHandleForTag<K>[]>;
+   $$(selector: string): Promise<ElementHandle<SVGElement | HTMLElement>[]>;
+ 
+-  $eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], Arg, R>, arg: Arg): Promise<R>;
+-  $eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, Arg, R>, arg: Arg): Promise<R>;
+-  $eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], void, R>, arg?: any): Promise<R>;
+-  $eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, void, R>, arg?: any): Promise<R>;
++  $eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
++  $eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
++  $eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
++  $eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+ 
+-  $$eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], Arg, R>, arg: Arg): Promise<R>;
+-  $$eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], Arg, R>, arg: Arg): Promise<R>;
+-  $$eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], void, R>, arg?: any): Promise<R>;
+-  $$eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], void, R>, arg?: any): Promise<R>;
++  $$eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
++  $$eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
++  $$eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
++  $$eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+ 
+-  waitForFunction<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: PageWaitForFunctionOptions): Promise<SmartHandle<R>>;
+-  waitForFunction<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: PageWaitForFunctionOptions): Promise<SmartHandle<R>>;
++  waitForFunction<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: PageWaitForFunctionOptions & { isolatedContext?: boolean }): Promise<SmartHandle<R>>;
++  waitForFunction<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: PageWaitForFunctionOptions & { isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+ 
+   waitForSelector<K extends keyof HTMLElementTagNameMap>(selector: K, options?: PageWaitForSelectorOptionsNotHidden): Promise<ElementHandleForTag<K>>;
+   waitForSelector(selector: string, options?: PageWaitForSelectorOptionsNotHidden): Promise<ElementHandle<SVGElement | HTMLElement>>;
+@@ -148,19 +148,19 @@ export interface Browser {
+ }
+ 
+ export interface Worker {
+-  evaluate<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg): Promise<R>;
+-  evaluate<R>(pageFunction: PageFunction<void, R>, arg?: any): Promise<R>;
++  evaluate<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
++  evaluate<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+ 
+-  evaluateHandle<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg): Promise<SmartHandle<R>>;
+-  evaluateHandle<R>(pageFunction: PageFunction<void, R>, arg?: any): Promise<SmartHandle<R>>;
++  evaluateHandle<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<SmartHandle<R>>;
++  evaluateHandle<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+ }
+ 
+ export interface JSHandle<T = any> {
+-  evaluate<R, Arg, O extends T = T>(pageFunction: PageFunctionOn<O, Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean }): Promise<R>;
+-  evaluate<R, O extends T = T>(pageFunction: PageFunctionOn<O, void, R>, arg?: any, options?: { exposeFunctions?: boolean }): Promise<R>;
++  evaluate<R, Arg, O extends T = T>(pageFunction: PageFunctionOn<O, Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<R>;
++  evaluate<R, O extends T = T>(pageFunction: PageFunctionOn<O, void, R>, arg?: any, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<R>;
+ 
+-  evaluateHandle<R, Arg, O extends T = T>(pageFunction: PageFunctionOn<O, Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean }): Promise<SmartHandle<R>>;
+-  evaluateHandle<R, O extends T = T>(pageFunction: PageFunctionOn<O, void, R>, arg?: any, options?: { exposeFunctions?: boolean }): Promise<SmartHandle<R>>;
++  evaluateHandle<R, Arg, O extends T = T>(pageFunction: PageFunctionOn<O, Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<SmartHandle<R>>;
++  evaluateHandle<R, O extends T = T>(pageFunction: PageFunctionOn<O, void, R>, arg?: any, options?: { exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<SmartHandle<R>>;
+ 
+   jsonValue(): Promise<T>;
+   asElement(): T extends Node ? ElementHandle<T> : null;
+@@ -177,15 +177,15 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
+   $$<K extends keyof HTMLElementTagNameMap>(selector: K): Promise<ElementHandleForTag<K>[]>;
+   $$(selector: string): Promise<ElementHandle<SVGElement | HTMLElement>[]>;
+ 
+-  $eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], Arg, R>, arg: Arg): Promise<R>;
+-  $eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, Arg, R>, arg: Arg): Promise<R>;
+-  $eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], void, R>, arg?: any): Promise<R>;
+-  $eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, void, R>, arg?: any): Promise<R>;
++  $eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
++  $eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
++  $eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
++  $eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E, void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+ 
+-  $$eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], Arg, R>, arg: Arg): Promise<R>;
+-  $$eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], Arg, R>, arg: Arg): Promise<R>;
+-  $$eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], void, R>, arg?: any): Promise<R>;
+-  $$eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], void, R>, arg?: any): Promise<R>;
++  $$eval<K extends keyof HTMLElementTagNameMap, R, Arg>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
++  $$eval<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], Arg, R>, arg: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
++  $$eval<K extends keyof HTMLElementTagNameMap, R>(selector: K, pageFunction: PageFunctionOn<HTMLElementTagNameMap[K][], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
++  $$eval<R, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(selector: string, pageFunction: PageFunctionOn<E[], void, R>, arg?: any, options?: { isolatedContext?: boolean }): Promise<R>;
+ 
+   waitForSelector<K extends keyof HTMLElementTagNameMap>(selector: K, options?: ElementHandleWaitForSelectorOptionsNotHidden): Promise<ElementHandleForTag<K>>;
+   waitForSelector(selector: string, options?: ElementHandleWaitForSelectorOptionsNotHidden): Promise<ElementHandle<SVGElement | HTMLElement>>;
+@@ -194,10 +194,10 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
+ }
+ 
+ export interface Locator {
+-  evaluate<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, R>, arg?: Arg, options?: { timeout?: number, signal?: AbortSignal, exposeFunctions?: boolean }): Promise<R>;
+-  evaluateHandle<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, R>, arg?: Arg, options?: { timeout?: number, signal?: AbortSignal, exposeFunctions?: boolean }): Promise<SmartHandle<R>>;
+-  evaluateAll<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E[], Arg, R>, arg?: Arg): Promise<R>;
+-  waitForFunction<Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, any>, arg?: Arg, options?: { timeout?: number, signal?: AbortSignal }): Promise<void>;
++  evaluate<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, R>, arg?: Arg, options?: { timeout?: number, signal?: AbortSignal, exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<R>;
++  evaluateHandle<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, R>, arg?: Arg, options?: { timeout?: number, signal?: AbortSignal, exposeFunctions?: boolean, isolatedContext?: boolean }): Promise<SmartHandle<R>>;
++  evaluateAll<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E[], Arg, R>, arg?: Arg, options?: { isolatedContext?: boolean }): Promise<R>;
++  waitForFunction<Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, any>, arg?: Arg, options?: { timeout?: number, signal?: AbortSignal, isolatedContext?: boolean }): Promise<void>;
+   elementHandle(options?: { timeout?: number, signal?: AbortSignal }): Promise<ElementHandle<SVGElement | HTMLElement>>;
+   highlight(options?: { style?: string | { [key: string]: string | number } }): Promise<Disposable>;
+   toString(): string;
 @@ -220,6 +220,7 @@ export interface BrowserType<Unused = {}> {
     * @deprecated
     */
@@ -3042,7 +4138,7 @@ index 7f802f637..7ef665f92 100644
  }
  
  export interface ConnectOverCDPTransport {
-@@ -396,5 +397,12 @@ export type AndroidKey =
+@@ -397,5 +398,12 @@ export type AndroidKey =
  export const _electron: Electron;
  export const _android: Android;
  
@@ -3055,37 +4151,3 @@ index 7f802f637..7ef665f92 100644
 +
  // This is required to not export everything by default. See https://github.com/Microsoft/TypeScript/issues/19545#issuecomment-340490459
  export {};
-diff --git a/packages/playwright-core/src/server/chromium/chromium.ts b/packages/playwright-core/src/server/chromium/chromium.ts
-index 0a5a20980..2c80fe291 100644
---- a/packages/playwright-core/src/server/chromium/chromium.ts
-+++ b/packages/playwright-core/src/server/chromium/chromium.ts
-@@ -152,14 +152,7 @@ export class Chromium extends BrowserType {
-     },
-     onClose?: () => Promise<void>,
-   ) {
--    let artifactsDir: string;
-     const tempDirectories: string[] = [];
--    if (options.artifactsDir) {
--      artifactsDir = options.artifactsDir;
--    } else {
--      artifactsDir = await progress.race(fs.promises.mkdtemp(ARTIFACTS_FOLDER));
--      tempDirectories.push(artifactsDir);
--    }
-     const doCleanup = async () => {
-       await removeFolders(tempDirectories);
-       const cb = onClose;
-@@ -173,6 +166,14 @@ export class Chromium extends BrowserType {
-     };
- 
-     try {
-+      // Inside the try so a failed or timed out mkdtemp still closes the transport.
-+      let artifactsDir: string;
-+      if (options.artifactsDir) {
-+        artifactsDir = options.artifactsDir;
-+      } else {
-+        artifactsDir = await progress.race(fs.promises.mkdtemp(ARTIFACTS_FOLDER));
-+        tempDirectories.push(artifactsDir);
-+      }
-       const browserProcess: BrowserProcess = { close: doClose, kill: doClose };
-       const persistent: types.BrowserContextOptions = {
-         noDefaultViewport: true,
