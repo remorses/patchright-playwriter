@@ -11,9 +11,8 @@ on:
       patchright_release:
         description: 'Patchright Release Version (e.g. v1.58.0 or 1.58.0) on npm'
         default: ''
-  # running every hour
-  schedule:
-    - cron: '0 * * * *'
+  # No schedule in this fork: it never applies playwriter.patch, so hourly runs only repeat upstream's CI.
+  # Build @playwriter/patchright-core with utils/rebuild_local_package.sh instead.
 
 permissions:
   contents: read
@@ -319,6 +318,9 @@ jobs:
                 labels: ['release-failed', 'upstream-break'],
               });
 
+              // Forks do not allow GitHub Actions to create pull requests, the issue is enough there.
+              if (owner !== 'Kaliiiiiiiiii-Vinyzu') return;
+
               const branchName = `fix-v${normalizedNewVersion}-${context.runId}`;
               
               const { data: baseBranch } = await github.rest.repos.getBranch({
@@ -407,7 +409,7 @@ jobs:
       - name: Patch Playwright Driver
         run: |
           cd playwright
-          git -C .. submodule update --init --recursive --remote patchright-nodejs
+          git -C .. submodule update --init --recursive patchright-nodejs
           cd .. && npm run patch
 
       - name: Generate Playwright Channels
@@ -452,6 +454,8 @@ jobs:
   publish-npm:
     name: "Patchright Release: Publish Patchright Packages"
     needs: [patchright-workflow]
+    # Forks do not own the patchright npm names. create-github-release is skipped with this job.
+    if: github.repository_owner == 'Kaliiiiiiiiii-Vinyzu'
     runs-on: ubuntu-latest
     permissions:
       id-token: write # npm trusted publishing + provenance

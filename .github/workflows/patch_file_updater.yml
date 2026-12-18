@@ -53,7 +53,7 @@ jobs:
         run: |
           cp -r playwright playwright_not_patched
           cd playwright
-          git -C .. submodule update --init --recursive --remote patchright-nodejs
+          git -C .. submodule update --init --recursive patchright-nodejs
           cd .. && npm run patch
 
       - name: Compare Directories and Create Patch File

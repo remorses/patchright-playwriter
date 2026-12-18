@@ -71,7 +71,7 @@ jobs:
       - name: Patch Playwright Driver
         run: |
           cd playwright
-          git -C .. submodule update --init --recursive --remote patchright-nodejs
+          git -C .. submodule update --init --recursive patchright-nodejs
           cd .. && npm run patch
 
       - name: Create Patch File

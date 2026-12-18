@@ -103,8 +103,10 @@ function parseArgs(argv: string[]): ParsedArgs {
   return args;
 }
 
+// Also accepts this fork's release tags, e.g. @playwriter/patchright-core@1.64.1-playwriter.2 -> 1.64.1
 function normalizeVersion(version: string): string {
-  return version.startsWith("v") ? version.slice(1) : version;
+  const playwrightVersion = version.replace(/^@playwriter\/patchright-core@/, "").replace(/-playwriter\.\d+$/, "");
+  return playwrightVersion.startsWith("v") ? playwrightVersion.slice(1) : playwrightVersion;
 }
 
 function toTag(version: string): string {
