@@ -2808,7 +2808,7 @@ index a9aa05b3f..b2c94db5c 100644
  
  export interface Instrumentation {
 diff --git a/packages/playwright-core/src/server/page.ts b/packages/playwright-core/src/server/page.ts
-index daee2a65d..a2d6698de 100644
+index daee2a65d..b3748e9e1 100644
 --- a/packages/playwright-core/src/server/page.ts
 +++ b/packages/playwright-core/src/server/page.ts
 @@ -133,6 +133,14 @@ export interface PageDelegate {
@@ -2877,15 +2877,19 @@ index daee2a65d..a2d6698de 100644
    addWorker(workerId: string, worker: Worker) {
      this._workers.set(workerId, worker);
      this.emit(Page.Events.Worker, worker);
-@@ -1283,7 +1309,10 @@ export class PageBinding extends DisposableObject {
+@@ -1281,9 +1307,13 @@ export class PageBinding extends DisposableObject {
+     };
+ 
      try {
-       assert(context.world);
+-      assert(context.world);
        const binding = page.getBinding(name);
 -      if (!binding) throw new Error(`Function "${name}" is not exposed`);
 +      // Playwriter: every CDP client on the tab gets Runtime.bindingCalled for the shared
 +      // binding. Only the client that exposed the function answers, otherwise the others
-+      // reject the page call with "not exposed" before the owner resolves it.
++      // reject the page call before the owner resolves it. Check before the world assert:
++      // other clients can see the calling context as world-less.
 +      if (!binding) return;
++      assert(context.world);
  
        if (!Array.isArray(serializedArgs))
          throw new Error(
